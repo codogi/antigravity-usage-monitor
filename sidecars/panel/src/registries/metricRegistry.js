@@ -408,10 +408,10 @@ export function resolveQuotaCapsuleSummary(quotas) {
     : tightestIsArgon
       ? `A${tightestWinShort}`
       : tightestIsGemini
-        ? `G${tightestWinShort}`
+        ? `${tightestWinShort}`
         : tightest.windowTag === '5h'
           ? '5h'
-          : wkTag;
+          : wkCompact;
   return {
     roundedPct: rounded,
     shortText: t('capsule.quotaLeft', { pct: rounded }),
@@ -428,8 +428,8 @@ export function resolveQuotaCapsuleSummary(quotas) {
 
 function resolveQuotaCapsulePrefix(metricKey, quotaSum) {
   const wkCompact = t('fmt.weekCompact');
-  if (metricKey === 'gemini_5h') return 'G5h';
-  if (metricKey === 'gemini_weekly') return `G${wkCompact}`;
+  if (metricKey === 'gemini_5h') return '5h';
+  if (metricKey === 'gemini_weekly') return wkCompact;
   if (metricKey === 'argon_weekly') return `A${wkCompact}`;
   if (metricKey === 'claude_5h') return 'C5h';
   if (metricKey === 'claude_weekly') return `C${wkCompact}`;
@@ -515,6 +515,8 @@ export function resolveCapsuleMetricPresentation(
         isCompact,
         graphic,
         dashOffset: ringCircumference,
+        icon: showRing || showBar || isCompact ? '' : 'layers',
+        prefix: isCompact ? '' : 'CW',
         text: isCompact ? '--' : '--%',
         toneClass: '',
         customHex: '',
@@ -538,6 +540,8 @@ export function resolveCapsuleMetricPresentation(
       isCompact,
       graphic,
       dashOffset: slotCtx.dashOffset,
+      icon: showRing || showBar || isCompact ? '' : 'layers',
+      prefix: isCompact ? '' : 'CW',
       text: isCompact ? String(Math.round(clampedPct)) : `${Math.round(clampedPct)}%`,
       toneClass,
       customHex: stage.customHex || '',
@@ -768,6 +772,7 @@ export function resolveCapsuleMetricPresentation(
       isCompact,
       graphic,
       dashOffset: cacheDashOffset,
+      prefix: isCompact ? '' : 'CC',
       text: valid ? formatPctNumber(numVal, { withSymbol: !isCompact }) : isCompact ? '--' : '--%',
       toneClass,
       customHex: stage?.customHex || '',
@@ -847,6 +852,33 @@ export function resolveCapsuleMetricPresentation(
       isCompact,
       graphic: 'text',
       dashOffset: ringCircumference,
+      icon: isCompact ? '' : 'sparkles',
+      text: valid ? formatTokens(Number(tokVal)) : '--',
+      toneClass: '',
+      customHex: '',
+      running: false,
+      warn: false,
+      danger: false,
+    };
+  }
+
+  if (metricKey === 'today_tokens') {
+    const extraSegCls = isCompact ? ' is-slot-compact' : '';
+    const tokVal = slotCtx.hasTelemetry ? slotCtx.todayTokens : null;
+    const valid = tokVal != null && Number.isFinite(Number(tokVal)) && Number(tokVal) >= 0;
+    return {
+      hidden: false,
+      metric: 'today_tokens',
+      segClass: `wm-cap-slot wm-seg-tokens${extraSegCls}`,
+      textClass: 'wm-slot-text wm-tokens-text',
+      showRing: false,
+      showBar: false,
+      barPct: 0,
+      hideText: false,
+      isCompact,
+      graphic: 'text',
+      dashOffset: ringCircumference,
+      icon: isCompact ? '' : 'calendar',
       text: valid ? formatTokens(Number(tokVal)) : '--',
       toneClass: '',
       customHex: '',
@@ -1164,6 +1196,25 @@ export function resolveOverviewMetricCell(metricKey, cellCtx = {}) {
         inTok: formatTokens(inTok + cacheTok),
         outTok: formatTokens(outTok),
       }),
+      subClass: 'cell-sub',
+    };
+  }
+
+  if (metricKey === 'today_tokens') {
+    const today = cellCtx.today || null;
+    const hasToday = today != null && Number.isFinite(Number(today.totalTokens));
+    const totalTok = hasToday ? Math.max(0, Number(today.totalTokens)) : 0;
+    const calls = hasToday ? Math.max(0, Number(today.calls || 0)) : 0;
+    return {
+      key: 'today_tokens',
+      label: t('ovMetric.today_tokens'),
+      icon: 'chart-bar',
+      iconSize: 11,
+      isPulsing: false,
+      valueText: hasToday ? formatTokens(totalTok) : '—',
+      valueClass: 'cell-value',
+      customHex: '',
+      subText: t('ovMetric.subTodayCalls', { calls }),
       subClass: 'cell-sub',
     };
   }

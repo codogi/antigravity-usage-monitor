@@ -601,6 +601,7 @@ export const MetricMatrixWidget = defineComponent({
           active,
           ctx,
           quotas,
+          today: data?.consumption?.presets?.today?.account || null,
           settings: effectiveSettings,
           hasSubagents,
           unitMode: cardUnitMode,

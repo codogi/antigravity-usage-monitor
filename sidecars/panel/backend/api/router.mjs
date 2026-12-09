@@ -326,12 +326,17 @@ export function bootWindowBridgeRuntime({
         triggerRestart();
         return;
       }
-      if (lsRuntimeEndpoint.baseUrl || (await ensureLsEndpointDiscovered({ force: false }))) {
+      if (
+        bootSettings.pluginUpdateMode !== 'off' &&
+        (lsRuntimeEndpoint.baseUrl || (await ensureLsEndpointDiscovered({ force: false })))
+      ) {
         await syncCloudCatalog({ force: false });
       }
     })
     .catch(() => {});
-  syncFxRates({ force: false }).catch(() => {});
+  if (bootSettings.pluginUpdateMode !== 'off' && bootSettings.displayCurrency !== 'USD') {
+    syncFxRates({ force: false }).catch(() => {});
+  }
 
   return startDefaultWindowBridge({
     handleApiRequest: (pathname, method, data, ctx) =>

@@ -105,6 +105,7 @@ export const TOPBAR_SLOT_KEYS = Object.freeze([
   'cache_hit',
   'cache_ttl',
   'session_tokens',
+  'today_tokens',
   'quota_auto',
   'gemini_5h',
   'gemini_weekly',
@@ -113,9 +114,17 @@ export const TOPBAR_SLOT_KEYS = Object.freeze([
   'claude_weekly',
 ]);
 
-export const DEFAULT_TOPBAR_SLOTS = Object.freeze(['tps', 'ttft', 'context']);
+export const DEFAULT_TOPBAR_SLOTS = Object.freeze([
+  'context',
+  'cache_hit',
+  'tps',
+  'session_tokens',
+  'today_tokens',
+  'gemini_5h',
+  'gemini_weekly',
+]);
 export const MIN_TOPBAR_SLOTS = 1;
-export const MAX_TOPBAR_SLOTS = 5;
+export const MAX_TOPBAR_SLOTS = 8;
 
 export const DEFAULT_CLI_STATUSLINE_SLOTS = Object.freeze([
   'tps',
@@ -177,15 +186,16 @@ export const OVERVIEW_METRIC_KEYS = Object.freeze([
   'session_cost',
   'cache_hit',
   'session_tokens',
+  'today_tokens',
   'context_usage',
   'quota_tightest',
 ]);
 
 export const DEFAULT_OVERVIEW_METRICS = Object.freeze([
   'tps',
-  'ttft',
-  'avg_tps',
-  'step_cost',
+  'session_tokens',
+  'today_tokens',
+  'quota_tightest',
 ]);
 export const DEFAULT_HOVER_METRICS = DEFAULT_OVERVIEW_METRICS;
 
@@ -410,7 +420,7 @@ export function normalizePluginUpdateMode(mode, legacyAutoUpdate) {
   const m = String(mode ?? '').trim().toLowerCase();
   if (m === 'off' || m === 'manual' || m === 'auto') return m;
   if (legacyAutoUpdate === true) return 'auto';
-  return 'manual';
+  return 'off';
 }
 
 /**
@@ -1214,7 +1224,7 @@ export const CONTEXT_AGENT_MODES = Object.freeze(['main', 'auto']);
 export const DEFAULT_CONTEXT_AGENT_MODE = 'main';
 
 export const TOPBAR_MULTI_SESSION_MODES = Object.freeze(['show', 'running_only', 'hide']);
-export const DEFAULT_TOPBAR_MULTI_SESSION_MODE = 'show';
+export const DEFAULT_TOPBAR_MULTI_SESSION_MODE = 'running_only';
 
 /**
  * 归一化顶栏/输入框实时运行会话入口展示模式（`'show'` | `'running_only'` | `'hide'`），
@@ -1257,7 +1267,7 @@ export function isTopbarMultiSessionVisible(mode, runningCount = 0, legacyShowMu
 }
 
 export const QUOTA_DISPLAY_MODES = Object.freeze(['used', 'remaining']);
-export const DEFAULT_QUOTA_DISPLAY_MODE = 'used';
+export const DEFAULT_QUOTA_DISPLAY_MODE = 'remaining';
 
 /**
  * 归一化可用额度进度条与百分比显示口径（默认 `'used'` 显示已用，可选 `'remaining'` 显示剩余）。
@@ -1420,12 +1430,12 @@ export function normalizeAutoConfigureLaunch(val) {
  * @returns {boolean}
  */
 export function normalizeEnableRemoteSshTelemetry(val) {
-  if (val === undefined || val === null || val === '') return true;
+  if (val === undefined || val === null || val === '') return false;
   if (typeof val === 'string') {
     const lower = val.trim().toLowerCase();
     if (lower === 'false' || lower === '0' || lower === 'off') return false;
     if (lower === 'true' || lower === '1' || lower === 'on') return true;
-    return true;
+    return false;
   }
   return Boolean(val);
 }
@@ -1638,12 +1648,12 @@ export const QUOTA_LEGEND_ITEM_KEYS = Object.freeze([
 ]);
 
 export const CAPSULE_HOVER_MODES = Object.freeze(['overview', 'slot', 'off']);
-export const DEFAULT_CAPSULE_HOVER_MODE = 'slot';
+export const DEFAULT_CAPSULE_HOVER_MODE = 'overview';
 export const DEFAULT_HOVER_INTERACTIVE = true;
 export const CAPSULE_CLICK_ACTIONS = Object.freeze(['toggle_panel', 'slot_target', 'none']);
 export const DEFAULT_CAPSULE_CLICK_ACTION = 'toggle_panel';
 export const MULTI_SESSION_CAPSULE_STYLES = Object.freeze(['full', 'compact_count', 'dot_only']);
-export const DEFAULT_MULTI_SESSION_CAPSULE_STYLE = 'full';
+export const DEFAULT_MULTI_SESSION_CAPSULE_STYLE = 'dot_only';
 export const CAPSULE_PCT_SLOT_KEYS = Object.freeze([
   'context',
   'cache_hit',

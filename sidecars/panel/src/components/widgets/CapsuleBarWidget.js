@@ -21,7 +21,7 @@ import {
   patchText,
 } from '../../core/domPatch.js';
 import { t } from '../../i18n/index.js';
-import { createSvgIcon, SVG_NS } from '../../icons/SvgIcon.js';
+import { createSvgIcon, patchSvgIcon, SVG_NS } from '../../icons/SvgIcon.js';
 import { resolveCapsuleMetricPresentation } from '../../registries/metricRegistry.js';
 import {
   isTopbarMultiSessionVisible as isClientTopbarMultiSessionVisible,
@@ -319,6 +319,12 @@ export function buildCapsuleSlotContext(
       ? Math.max(0, Number(capActive.totalTokens ?? capInTok + capCacheTok + capOutTok))
       : null;
 
+  const todayAcc = data.consumption?.presets?.today?.account || null;
+  const todayTokens =
+    todayAcc != null && Number.isFinite(Number(todayAcc.totalTokens))
+      ? Math.max(0, Number(todayAcc.totalTokens))
+      : null;
+
   return {
     hasTelemetry: true,
     settings: data.settings || {},
@@ -344,10 +350,11 @@ export function buildCapsuleSlotContext(
       scopedConv?.sessionCostUsd ?? aggregated?.sessionCostUsd ?? activeConv.sessionCostUsd ?? null,
     cacheHitPct:
       Number(capActive.stepCount || 0) > 0
-        ? capActive.latestCacheHitPct ?? capActive.sessionCacheHitPct ?? null
+        ? capActive.sessionCacheHitPct ?? capActive.latestCacheHitPct ?? null
         : null,
     latestPromptTokens: capActive.latestPromptTokens ?? null,
     sessionTokens,
+    todayTokens,
     promptCache: activeConv.promptCache || null,
     quotas: data.quotas,
   };
@@ -478,17 +485,20 @@ export function createCapsuleSlotNode(slotIndex, initialMetric) {
     textSpan,
     ringMounted: isCtx,
     barMounted: false,
+    iconEl: null,
+    iconName: '',
+    iconMounted: false,
     prefixMounted: false,
     heldTtft: null,
   };
 }
 
 /**
- * Patch 5 pre-allocated capsule slots and 4 separators in-place via `metricRegistry`.
+ * Patch 8 pre-allocated capsule slots and 7 separators in-place via `metricRegistry`.
  */
 export function syncCapsuleSlotNodes(capsuleSlots, capsuleSeps, slotKeys, slotCtx) {
   let visRank = 0;
-  const visRanks = [0, 0, 0, 0, 0];
+  const visRanks = new Array(capsuleSlots.length).fill(0);
   for (let i = 0; i < capsuleSlots.length; i += 1) {
     const slot = capsuleSlots[i];
     const metricKey = i < slotKeys.length ? slotKeys[i] : 'none';
@@ -537,6 +547,24 @@ export function syncCapsuleSlotNodes(capsuleSlots, capsuleSeps, slotKeys, slotCt
     } else if (!pres.showBar && slot.barMounted) {
       slot.miniBarEl.remove();
       slot.barMounted = false;
+    }
+
+    const iconName = pres.hideText ? '' : String(pres.icon || '');
+    if (iconName) {
+      if (!slot.iconEl) {
+        slot.iconEl = createSvgIcon(iconName, { size: 11, className: 'wm-slot-icon' });
+        slot.iconName = iconName;
+      } else if (slot.iconName !== iconName) {
+        patchSvgIcon(slot.iconEl, iconName);
+        slot.iconName = iconName;
+      }
+      if (!slot.iconMounted) {
+        slot.el.insertBefore(slot.iconEl, slot.prefixMounted ? slot.prefixSpan : slot.textSpan);
+        slot.iconMounted = true;
+      }
+    } else if (slot.iconMounted && slot.iconEl) {
+      slot.iconEl.remove();
+      slot.iconMounted = false;
     }
 
     const prefixText = pres.hideText ? '' : String(pres.prefix || '');
@@ -674,10 +702,16 @@ export const CapsuleBarWidget = defineComponent({
       createCapsuleSlotNode(2, 'context'),
       createCapsuleSlotNode(3, 'none'),
       createCapsuleSlotNode(4, 'none'),
+      createCapsuleSlotNode(5, 'none'),
+      createCapsuleSlotNode(6, 'none'),
+      createCapsuleSlotNode(7, 'none'),
     ];
     const capsuleSeps = [
       h('span', { className: 'wm-sep wm-sep-speed', 'data-sep-for-rank': '2' }),
       h('span', { className: 'wm-sep wm-sep-quota', 'data-sep-for-rank': '3' }),
+      h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
+      h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
+      h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
       h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
       h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
     ];
@@ -700,6 +734,12 @@ export const CapsuleBarWidget = defineComponent({
         capsuleSlots[3].el,
         capsuleSeps[3],
         capsuleSlots[4].el,
+        capsuleSeps[4],
+        capsuleSlots[5].el,
+        capsuleSeps[5],
+        capsuleSlots[6].el,
+        capsuleSeps[6],
+        capsuleSlots[7].el,
       ]
     );
 

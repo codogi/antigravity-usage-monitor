@@ -116,6 +116,18 @@ export function formatCliPreviewSlot(slotKey, slotCtx) {
         pillPct: null,
       };
     }
+    case 'today_tokens': {
+      const tokStr = Number.isFinite(Number(safeCtx.todayTokens))
+        ? formatTokens(Number(safeCtx.todayTokens))
+        : '3.2M';
+      return {
+        prefix: isCompact ? '' : t('fmt.capsuleTodayPrefix'),
+        text: isCompact ? tokStr : `${tokStr} tok`,
+        tone: 'muted',
+        customHex: '',
+        pillPct: null,
+      };
+    }
     case 'quota_auto':
     case 'gemini_5h':
     case 'gemini_weekly':

@@ -9,7 +9,7 @@ export function createTelemetryPolling({ runPoll, getContext, onStop }) {
   let pollTimer = null;
   let pollDueAtMs = 0;
   let loopActive = false;
-  let loopIntervalMs = 2000;
+  let loopIntervalMs = 2500;
   let loopTickFn = null;
   let lastPollCompletedAtMs = 0;
   let removePollVisibilityListener = null;
@@ -22,7 +22,7 @@ export function createTelemetryPolling({ runPoll, getContext, onStop }) {
     const hidden = typeof document !== 'undefined' && document.hidden;
     const remote = isWindowOverlayMode() && readInjectedWindowBridge()?.isRemoteEndpoint;
     if (remote && hidden) {
-      return Math.max(loopIntervalMs, 10000);
+      return Math.max(loopIntervalMs, 30000);
     }
     const active = telemetry?.activeConversation;
     const hasRunning = active?.isRunning || active?.aggregated?.isRunning ||
@@ -30,7 +30,7 @@ export function createTelemetryPolling({ runPoll, getContext, onStop }) {
     if (!Array.isArray(telemetry?.runningConversations) || hasRunning || consecutivePollFailures > 0) {
       return loopIntervalMs;
     }
-    return Math.max(loopIntervalMs, hidden ? 10000 : remote ? 6000 : 6500);
+    return Math.max(loopIntervalMs, hidden ? 30000 : 15000);
   }
 
   function scheduleNextTelemetryPoll() {
@@ -45,7 +45,7 @@ export function createTelemetryPolling({ runPoll, getContext, onStop }) {
     pollTimer = setTimeout(loopTickFn, delay);
   }
 
-  function startAsyncTelemetryLoop(intervalMs = 2000) {
+  function startAsyncTelemetryLoop(intervalMs = 2500) {
     stopAsyncTelemetryLoop();
     loopActive = true;
     loopIntervalMs = intervalMs;

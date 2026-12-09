@@ -101,6 +101,7 @@ const TOPBAR_SLOT_KEYS = Object.freeze([
 'cache_hit',
 'cache_ttl',
 'session_tokens',
+'today_tokens',
 'quota_auto',
 'gemini_5h',
 'gemini_weekly',
@@ -108,9 +109,17 @@ const TOPBAR_SLOT_KEYS = Object.freeze([
 'claude_5h',
 'claude_weekly',
 ]);
-const DEFAULT_TOPBAR_SLOTS = Object.freeze(['tps','ttft','context']);
+const DEFAULT_TOPBAR_SLOTS = Object.freeze([
+'context',
+'cache_hit',
+'tps',
+'session_tokens',
+'today_tokens',
+'gemini_5h',
+'gemini_weekly',
+]);
 const MIN_TOPBAR_SLOTS = 1;
-const MAX_TOPBAR_SLOTS = 5;
+const MAX_TOPBAR_SLOTS = 8;
 const DEFAULT_CLI_STATUSLINE_SLOTS = Object.freeze([
 'tps',
 'ttft',
@@ -166,14 +175,15 @@ const OVERVIEW_METRIC_KEYS = Object.freeze([
 'session_cost',
 'cache_hit',
 'session_tokens',
+'today_tokens',
 'context_usage',
 'quota_tightest',
 ]);
 const DEFAULT_OVERVIEW_METRICS = Object.freeze([
 'tps',
-'ttft',
-'avg_tps',
-'step_cost',
+'session_tokens',
+'today_tokens',
+'quota_tightest',
 ]);
 const DEFAULT_HOVER_METRICS = DEFAULT_OVERVIEW_METRICS;
 const STEP_TABLE_COLUMN_KEYS = Object.freeze([
@@ -330,7 +340,7 @@ function normalizePluginUpdateMode(mode,legacyAutoUpdate){
 const m = String(mode ?? '').trim().toLowerCase();
 if(m === 'off' || m === 'manual' || m === 'auto')return m;
 if(legacyAutoUpdate === true)return 'auto';
-return 'manual';
+return 'off';
 }
 
 function normalizeWindowMountMode(mode,legacyEnableOverlay){
@@ -954,7 +964,7 @@ return true;
 const CONTEXT_AGENT_MODES = Object.freeze(['main','auto']);
 const DEFAULT_CONTEXT_AGENT_MODE = 'main';
 const TOPBAR_MULTI_SESSION_MODES = Object.freeze(['show','running_only','hide']);
-const DEFAULT_TOPBAR_MULTI_SESSION_MODE = 'show';
+const DEFAULT_TOPBAR_MULTI_SESSION_MODE = 'running_only';
 
 function normalizeTopbarMultiSessionMode(mode,legacyShowMulti){
 const m = String(mode ?? '').trim().toLowerCase();
@@ -980,7 +990,7 @@ if(normalized === 'running_only')return Number(runningCount)> 0;
 return true;
 }
 const QUOTA_DISPLAY_MODES = Object.freeze(['used','remaining']);
-const DEFAULT_QUOTA_DISPLAY_MODE = 'used';
+const DEFAULT_QUOTA_DISPLAY_MODE = 'remaining';
 
 function normalizeQuotaDisplayMode(raw){
 const val = String(raw || '').trim().toLowerCase();
@@ -1074,12 +1084,12 @@ return Boolean(val);
 }
 
 function normalizeEnableRemoteSshTelemetry(val){
-if(val === undefined || val === null || val === '')return true;
+if(val === undefined || val === null || val === '')return false;
 if(typeof val === 'string'){
 const lower = val.trim().toLowerCase();
 if(lower === 'false' || lower === '0' || lower === 'off')return false;
 if(lower === 'true' || lower === '1' || lower === 'on')return true;
-return true;
+return false;
 }
 return Boolean(val);
 }
@@ -1246,12 +1256,12 @@ const QUOTA_LEGEND_ITEM_KEYS = Object.freeze([
 'reserved',
 ]);
 const CAPSULE_HOVER_MODES = Object.freeze(['overview','slot','off']);
-const DEFAULT_CAPSULE_HOVER_MODE = 'slot';
+const DEFAULT_CAPSULE_HOVER_MODE = 'overview';
 const DEFAULT_HOVER_INTERACTIVE = true;
 const CAPSULE_CLICK_ACTIONS = Object.freeze(['toggle_panel','slot_target','none']);
 const DEFAULT_CAPSULE_CLICK_ACTION = 'toggle_panel';
 const MULTI_SESSION_CAPSULE_STYLES = Object.freeze(['full','compact_count','dot_only']);
-const DEFAULT_MULTI_SESSION_CAPSULE_STYLE = 'full';
+const DEFAULT_MULTI_SESSION_CAPSULE_STYLE = 'dot_only';
 const CAPSULE_PCT_SLOT_KEYS = Object.freeze([
 'context',
 'cache_hit',
@@ -3608,12 +3618,13 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'fmt.ageDays': '{n}天前',
 'fmt.activePool': '当前池',
 'fmt.weekTag': '周',
-'fmt.weekCompact': '周',
+'fmt.weekCompact': '7d',
 'fmt.weeklyQuota': '周限额',
 'fmt.quotaPrefix': '余',
 'fmt.cliAvg': '均 {val}',
 'fmt.cliStream': '流 {val}',
 'fmt.capsuleStreamPrefix': '流',
+'fmt.capsuleTodayPrefix': '1d ',
 'fmt.cliCache': '缓 {pct}%',
 'fmt.cliQuotaAuto': '余 ',
 'fmt.cliCtx': '上下文 ',
@@ -3663,6 +3674,7 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'capMetric.session_cost': '会话累计费用 ($)',
 'capMetric.cache_hit': '缓存命中率 (%)',
 'capMetric.session_tokens': '会话总 Token',
+'capMetric.today_tokens': '今日总 Token',
 'capMetric.quota_auto': '自动紧俏额度',
 'capMetric.gemini_5h': 'Gemini 5h 额度',
 'capMetric.gemini_weekly': 'Gemini 周额度',
@@ -3678,6 +3690,7 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'ovMetric.session_cost': '累计费用',
 'ovMetric.cache_hit': '缓存命中率',
 'ovMetric.session_tokens': '会话 Token',
+'ovMetric.today_tokens': '今日 Token',
 'ovMetric.context_usage': '上下文占用',
 'ovMetric.quota_tightest': '紧俏额度',
 'ovMetric.subAvgTtft': '均值 {val}',
@@ -3686,6 +3699,7 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'ovMetric.subTotalCost': '累计 {cost}',
 'ovMetric.subStepCost': '本次 {cost}',
 'ovMetric.subInOutTokens': '入 {inTok} · 出 {outTok}',
+'ovMetric.subTodayCalls': '今日 {calls} 次',
 'ovMetric.subCtxRatio': '{used} / {limit}',
 'ovMetric.subQuotaPool': '{label}',
 'ovMetric.subQuotaPending': '等待配额同步',
@@ -4423,7 +4437,7 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'settings.str.tabSteps': '调用明细字段',
 'settings.str.previewMountSidebarHint': '当前为仅侧边栏模式，主窗口不挂载胶囊；切回顶部栏或输入框挂载后将按上方样式呈现',
 'settings.str.mountSection': 'App / IDE 挂载胶囊',
-'settings.str.mountBadge': '{count}/5 项',
+'settings.str.mountBadge': '{count}/8 项',
 'settings.str.mountMode': '面板挂载方式',
 'settings.str.mountDual': '顶部栏',
 'settings.str.mountComposer': '输入框',
@@ -5200,6 +5214,7 @@ const I18N_MESSAGES_ZH_TW = Object.freeze({
 "fmt.cliAvg": "均 {val}",
 "fmt.cliStream": "串 {val}",
 "fmt.capsuleStreamPrefix": "串",
+"fmt.capsuleTodayPrefix": "今",
 "fmt.cliCache": "緩 {pct}%",
 "fmt.cliQuotaAuto": "餘 ",
 "fmt.cliCtx": "上下文 ",
@@ -5246,6 +5261,7 @@ const I18N_MESSAGES_ZH_TW = Object.freeze({
 "capMetric.session_cost": "工作階段累計費用 ($)",
 "capMetric.cache_hit": "快取命中率 (%)",
 "capMetric.session_tokens": "工作階段總 Token",
+"capMetric.today_tokens": "今日總 Token",
 "capMetric.quota_auto": "自動最緊額度",
 "capMetric.gemini_5h": "Gemini 5h 額度",
 "capMetric.gemini_weekly": "Gemini 週額度",
@@ -5260,6 +5276,7 @@ const I18N_MESSAGES_ZH_TW = Object.freeze({
 "ovMetric.session_cost": "累計費用",
 "ovMetric.cache_hit": "快取命中率",
 "ovMetric.session_tokens": "工作階段 Token",
+"ovMetric.today_tokens": "今日 Token",
 "ovMetric.context_usage": "上下文佔用",
 "ovMetric.quota_tightest": "最緊額度",
 "ovMetric.subAvgTtft": "均值 {val}",
@@ -5268,6 +5285,7 @@ const I18N_MESSAGES_ZH_TW = Object.freeze({
 "ovMetric.subTotalCost": "累計 {cost}",
 "ovMetric.subStepCost": "本次 {cost}",
 "ovMetric.subInOutTokens": "入 {inTok} · 出 {outTok}",
+"ovMetric.subTodayCalls": "今日 {calls} 次",
 "ovMetric.subCtxRatio": "{used} / {limit}",
 "ovMetric.subQuotaPool": "{label}",
 "ovMetric.subQuotaPending": "等待配額同步",
@@ -6763,12 +6781,13 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'fmt.ageDays': '{n}d ago',
 'fmt.activePool': 'Active Pool',
 'fmt.weekTag': 'Wk',
-'fmt.weekCompact': 'w',
+'fmt.weekCompact': '7d',
 'fmt.weeklyQuota': 'Weekly',
 'fmt.quotaPrefix': 'Q',
 'fmt.cliAvg': 'avg {val}',
 'fmt.cliStream': 'S {val}',
 'fmt.capsuleStreamPrefix': 'S',
+'fmt.capsuleTodayPrefix': 'Today ',
 'fmt.cliCache': 'cache {pct}%',
 'fmt.cliQuotaAuto': '5h ',
 'fmt.cliCtx': 'Ctx ',
@@ -6818,6 +6837,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'capMetric.session_cost': 'Session Cost ($)',
 'capMetric.cache_hit': 'Cache Hit Rate (%)',
 'capMetric.session_tokens': 'Session Tokens',
+'capMetric.today_tokens': 'Today Tokens',
 'capMetric.quota_auto': 'Auto Tightest Quota',
 'capMetric.gemini_5h': 'Gemini 5h Quota',
 'capMetric.gemini_weekly': 'Gemini Weekly Quota',
@@ -6833,6 +6853,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'ovMetric.session_cost': 'Session Cost',
 'ovMetric.cache_hit': 'Cache Hit',
 'ovMetric.session_tokens': 'Session Tokens',
+'ovMetric.today_tokens': 'Today Tokens',
 'ovMetric.context_usage': 'Context Usage',
 'ovMetric.quota_tightest': 'Tightest Quota',
 'ovMetric.subAvgTtft': 'Avg {val}',
@@ -6841,6 +6862,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'ovMetric.subTotalCost': 'Total {cost}',
 'ovMetric.subStepCost': 'Step {cost}',
 'ovMetric.subInOutTokens': 'In {inTok} · Out {outTok}',
+'ovMetric.subTodayCalls': '{calls} calls today',
 'ovMetric.subCtxRatio': '{used} / {limit}',
 'ovMetric.subQuotaPool': '{label}',
 'ovMetric.subQuotaPending': 'Waiting for quota sync',
@@ -7578,7 +7600,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'settings.str.tabSteps': 'Step Table',
 'settings.str.previewMountSidebarHint': 'Window capsule is disabled in Sidebar Only mode; switching back to Titlebar or Composer applies the capsule above',
 'settings.str.mountSection': 'App / IDE Capsule',
-'settings.str.mountBadge': '{count}/5 slots',
+'settings.str.mountBadge': '{count}/8 slots',
 'settings.str.mountMode': 'Panel Mount Mode',
 'settings.str.mountDual': 'Top Bar',
 'settings.str.mountComposer': 'Input Box',
@@ -8355,6 +8377,7 @@ const I18N_MESSAGES_JA_JP = Object.freeze({
 "fmt.cliAvg": "平均 {val}",
 "fmt.cliStream": "流 {val}",
 "fmt.capsuleStreamPrefix": "流",
+"fmt.capsuleTodayPrefix": "今日 ",
 "fmt.cliCache": "キャッシュ {pct}%",
 "fmt.cliQuotaAuto": "残 ",
 "fmt.cliCtx": "Ctx ",
@@ -8401,6 +8424,7 @@ const I18N_MESSAGES_JA_JP = Object.freeze({
 "capMetric.session_cost": "セッション累計費用 ($)",
 "capMetric.cache_hit": "キャッシュヒット率 (%)",
 "capMetric.session_tokens": "セッション総トークン",
+"capMetric.today_tokens": "今日の総トークン",
 "capMetric.quota_auto": "最も逼迫したクォータ",
 "capMetric.gemini_5h": "Gemini 5h クォータ",
 "capMetric.gemini_weekly": "Gemini 週間クォータ",
@@ -8415,6 +8439,7 @@ const I18N_MESSAGES_JA_JP = Object.freeze({
 "ovMetric.session_cost": "累計費用",
 "ovMetric.cache_hit": "キャッシュ率",
 "ovMetric.session_tokens": "セッショントークン",
+"ovMetric.today_tokens": "今日のトークン",
 "ovMetric.context_usage": "コンテキスト使用率",
 "ovMetric.quota_tightest": "残量最小クォータ",
 "ovMetric.subAvgTtft": "平均 {val}",
@@ -8423,6 +8448,7 @@ const I18N_MESSAGES_JA_JP = Object.freeze({
 "ovMetric.subTotalCost": "累計 {cost}",
 "ovMetric.subStepCost": "今回 {cost}",
 "ovMetric.subInOutTokens": "入 {inTok} · 出 {outTok}",
+"ovMetric.subTodayCalls": "今日 {calls} 回",
 "ovMetric.subCtxRatio": "{used} / {limit}",
 "ovMetric.subQuotaPool": "{label}",
 "ovMetric.subQuotaPending": "クォータ同期待ち",
@@ -9920,6 +9946,7 @@ const I18N_MESSAGES_KO_KR = Object.freeze({
 "fmt.cliAvg": "평균 {val}",
 "fmt.cliStream": "스트림 {val}",
 "fmt.capsuleStreamPrefix": "S",
+"fmt.capsuleTodayPrefix": "오늘 ",
 "fmt.cliCache": "캐시 {pct}%",
 "fmt.cliQuotaAuto": "잔여 ",
 "fmt.cliCtx": "Ctx ",
@@ -9966,6 +9993,7 @@ const I18N_MESSAGES_KO_KR = Object.freeze({
 "capMetric.session_cost": "세션 누적 비용 ($)",
 "capMetric.cache_hit": "캐시 적중률 (%)",
 "capMetric.session_tokens": "세션 총 토큰",
+"capMetric.today_tokens": "오늘 총 토큰",
 "capMetric.quota_auto": "자동 최소 잔여 할당량",
 "capMetric.gemini_5h": "Gemini 5시간 할당량",
 "capMetric.gemini_weekly": "Gemini 주간 할당량",
@@ -9980,6 +10008,7 @@ const I18N_MESSAGES_KO_KR = Object.freeze({
 "ovMetric.session_cost": "세션 비용",
 "ovMetric.cache_hit": "캐시 적중률",
 "ovMetric.session_tokens": "세션 토큰",
+"ovMetric.today_tokens": "오늘 토큰",
 "ovMetric.context_usage": "컨텍스트 사용률",
 "ovMetric.quota_tightest": "최소 잔여 할당량",
 "ovMetric.subAvgTtft": "평균 {val}",
@@ -9988,6 +10017,7 @@ const I18N_MESSAGES_KO_KR = Object.freeze({
 "ovMetric.subTotalCost": "누적 {cost}",
 "ovMetric.subStepCost": "이번 {cost}",
 "ovMetric.subInOutTokens": "입력 {inTok} · 출력 {outTok}",
+"ovMetric.subTodayCalls": "오늘 {calls}회",
 "ovMetric.subCtxRatio": "{used} / {limit}",
 "ovMetric.subQuotaPool": "{label}",
 "ovMetric.subQuotaPending": "할당량 동기화 대기 중",
@@ -11485,6 +11515,7 @@ const I18N_MESSAGES_DE_DE = Object.freeze({
 "fmt.cliAvg": "Ø {val}",
 "fmt.cliStream": "Str {val}",
 "fmt.capsuleStreamPrefix": "S",
+"fmt.capsuleTodayPrefix": "Heute ",
 "fmt.cliCache": "Cache {pct}%",
 "fmt.cliQuotaAuto": "5h ",
 "fmt.cliCtx": "Ctx ",
@@ -11531,6 +11562,7 @@ const I18N_MESSAGES_DE_DE = Object.freeze({
 "capMetric.session_cost": "Sitzungskosten ($)",
 "capMetric.cache_hit": "Cache-Trefferrate (%)",
 "capMetric.session_tokens": "Sitzungs-Tokens",
+"capMetric.today_tokens": "Heutige Tokens",
 "capMetric.quota_auto": "Auto: Knappstes Kontingent",
 "capMetric.gemini_5h": "Gemini 5h-Kontingent",
 "capMetric.gemini_weekly": "Gemini Wochenkontingent",
@@ -11545,6 +11577,7 @@ const I18N_MESSAGES_DE_DE = Object.freeze({
 "ovMetric.session_cost": "Sitzungskosten",
 "ovMetric.cache_hit": "Cache-Treffer",
 "ovMetric.session_tokens": "Sitzungs-Tokens",
+"ovMetric.today_tokens": "Heutige Tokens",
 "ovMetric.context_usage": "Kontextauslastung",
 "ovMetric.quota_tightest": "Knappstes Kontingent",
 "ovMetric.subAvgTtft": "Ø {val}",
@@ -11553,6 +11586,7 @@ const I18N_MESSAGES_DE_DE = Object.freeze({
 "ovMetric.subTotalCost": "Gesamt {cost}",
 "ovMetric.subStepCost": "Schritt {cost}",
 "ovMetric.subInOutTokens": "Ein {inTok} · Aus {outTok}",
+"ovMetric.subTodayCalls": "{calls} Aufrufe heute",
 "ovMetric.subCtxRatio": "{used} / {limit}",
 "ovMetric.subQuotaPool": "{label}",
 "ovMetric.subQuotaPending": "Warte auf Kontingent-Sync",
@@ -13050,6 +13084,7 @@ const I18N_MESSAGES_FR_FR = Object.freeze({
 "fmt.cliAvg": "moy. {val}",
 "fmt.cliStream": "Flux {val}",
 "fmt.capsuleStreamPrefix": "S",
+"fmt.capsuleTodayPrefix": "Auj. ",
 "fmt.cliCache": "cache {pct}%",
 "fmt.cliQuotaAuto": "5h ",
 "fmt.cliCtx": "Ctx ",
@@ -13096,6 +13131,7 @@ const I18N_MESSAGES_FR_FR = Object.freeze({
 "capMetric.session_cost": "Coût session ($)",
 "capMetric.cache_hit": "Taux de cache (%)",
 "capMetric.session_tokens": "Tokens de session",
+"capMetric.today_tokens": "Tokens du jour",
 "capMetric.quota_auto": "Quota le plus bas (auto)",
 "capMetric.gemini_5h": "Quota Gemini 5h",
 "capMetric.gemini_weekly": "Quota hebdo Gemini",
@@ -13110,6 +13146,7 @@ const I18N_MESSAGES_FR_FR = Object.freeze({
 "ovMetric.session_cost": "Coût session",
 "ovMetric.cache_hit": "Taux de cache",
 "ovMetric.session_tokens": "Tokens de session",
+"ovMetric.today_tokens": "Tokens du jour",
 "ovMetric.context_usage": "Usage du contexte",
 "ovMetric.quota_tightest": "Quota le plus bas",
 "ovMetric.subAvgTtft": "Moy. {val}",
@@ -13118,6 +13155,7 @@ const I18N_MESSAGES_FR_FR = Object.freeze({
 "ovMetric.subTotalCost": "Total {cost}",
 "ovMetric.subStepCost": "Étape {cost}",
 "ovMetric.subInOutTokens": "Ent. {inTok} · Sor. {outTok}",
+"ovMetric.subTodayCalls": "{calls} appels auj.",
 "ovMetric.subCtxRatio": "{used} / {limit}",
 "ovMetric.subQuotaPool": "{label}",
 "ovMetric.subQuotaPending": "Sync. quota en attente",
@@ -14619,6 +14657,7 @@ const I18N_MESSAGES_VI_VN = Object.freeze({
 'fmt.cliAvg': 'TB {val}',
 'fmt.cliStream': 'Luồng {val}',
 'fmt.capsuleStreamPrefix': 'S',
+'fmt.capsuleTodayPrefix': 'Nay ',
 'fmt.cliCache': 'cache {pct}%',
 'fmt.cliQuotaAuto': '5g ',
 'fmt.cliCtx': 'Ctx ',
@@ -14668,6 +14707,7 @@ const I18N_MESSAGES_VI_VN = Object.freeze({
 'capMetric.session_cost': 'Chi phí phiên ($)',
 'capMetric.cache_hit': 'Tỉ lệ Cache Hit (%)',
 'capMetric.session_tokens': 'Tổng Token phiên',
+'capMetric.today_tokens': 'Token hôm nay',
 'capMetric.quota_auto': 'Quota sắp hết nhất',
 'capMetric.gemini_5h': 'Quota Gemini 5 giờ',
 'capMetric.gemini_weekly': 'Quota Gemini Tuần',
@@ -14683,6 +14723,7 @@ const I18N_MESSAGES_VI_VN = Object.freeze({
 'ovMetric.session_cost': 'Chi phí phiên',
 'ovMetric.cache_hit': 'Cache Hit',
 'ovMetric.session_tokens': 'Token phiên',
+'ovMetric.today_tokens': 'Token hôm nay',
 'ovMetric.context_usage': 'Dùng Context',
 'ovMetric.quota_tightest': 'Quota thấp nhất',
 'ovMetric.subAvgTtft': 'TB {val}',
@@ -14691,6 +14732,7 @@ const I18N_MESSAGES_VI_VN = Object.freeze({
 'ovMetric.subTotalCost': 'Tổng {cost}',
 'ovMetric.subStepCost': 'Bước {cost}',
 'ovMetric.subInOutTokens': 'Vào {inTok} · Ra {outTok}',
+'ovMetric.subTodayCalls': '{calls} lượt hôm nay',
 'ovMetric.subCtxRatio': '{used} / {limit}',
 'ovMetric.subQuotaPool': '{label}',
 'ovMetric.subQuotaPending': 'Đang chờ đồng bộ quota',
@@ -16209,6 +16251,7 @@ const I18N_MESSAGES_RU_RU = Object.freeze({
 'fmt.cliAvg': 'ср. {val}',
 'fmt.cliStream': 'пот. {val}',
 'fmt.capsuleStreamPrefix': 'П',
+'fmt.capsuleTodayPrefix': 'Сег. ',
 'fmt.cliCache': 'кэш {pct}%',
 'fmt.cliQuotaAuto': '5ч ',
 'fmt.cliCtx': 'Ctx ',
@@ -16258,6 +16301,7 @@ const I18N_MESSAGES_RU_RU = Object.freeze({
 'capMetric.session_cost': 'Стоимость сессии ($)',
 'capMetric.cache_hit': 'Попадание в кэш (%)',
 'capMetric.session_tokens': 'Токены сессии',
+'capMetric.today_tokens': 'Токены за сегодня',
 'capMetric.quota_auto': 'Ближайшая квота',
 'capMetric.gemini_5h': 'Квота Gemini 5ч',
 'capMetric.gemini_weekly': 'Квота Gemini нед.',
@@ -16273,6 +16317,7 @@ const I18N_MESSAGES_RU_RU = Object.freeze({
 'ovMetric.session_cost': 'Стоимость сессии',
 'ovMetric.cache_hit': 'Кэш-хиты',
 'ovMetric.session_tokens': 'Токены сессии',
+'ovMetric.today_tokens': 'Токены сегодня',
 'ovMetric.context_usage': 'Заполнение контекста',
 'ovMetric.quota_tightest': 'Мин. квота',
 'ovMetric.subAvgTtft': 'Ср. {val}',
@@ -16281,6 +16326,7 @@ const I18N_MESSAGES_RU_RU = Object.freeze({
 'ovMetric.subTotalCost': 'Всего {cost}',
 'ovMetric.subStepCost': 'Шаг {cost}',
 'ovMetric.subInOutTokens': 'Вх {inTok} · Вых {outTok}',
+'ovMetric.subTodayCalls': '{calls} выз. сегодня',
 'ovMetric.subCtxRatio': '{used} / {limit}',
 'ovMetric.subQuotaPool': '{label}',
 'ovMetric.subQuotaPending': 'Ожидание синхронизации квот',
@@ -17799,6 +17845,7 @@ const I18N_MESSAGES_IT_IT = Object.freeze({
 'fmt.cliAvg': 'med. {val}',
 'fmt.cliStream': 'S {val}',
 'fmt.capsuleStreamPrefix': 'S',
+'fmt.capsuleTodayPrefix': 'Oggi ',
 'fmt.cliCache': 'cache {pct}%',
 'fmt.cliQuotaAuto': '5h ',
 'fmt.cliCtx': 'Ctx ',
@@ -17848,6 +17895,7 @@ const I18N_MESSAGES_IT_IT = Object.freeze({
 'capMetric.session_cost': 'Costo sessione ($)',
 'capMetric.cache_hit': 'Tasso hit cache (%)',
 'capMetric.session_tokens': 'Token sessione',
+'capMetric.today_tokens': 'Token di oggi',
 'capMetric.quota_auto': 'Quota più stretta (auto)',
 'capMetric.gemini_5h': 'Quota Gemini 5h',
 'capMetric.gemini_weekly': 'Quota Gemini settimanale',
@@ -17863,6 +17911,7 @@ const I18N_MESSAGES_IT_IT = Object.freeze({
 'ovMetric.session_cost': 'Costo sessione',
 'ovMetric.cache_hit': 'Hit cache',
 'ovMetric.session_tokens': 'Token sessione',
+'ovMetric.today_tokens': 'Token oggi',
 'ovMetric.context_usage': 'Uso contesto',
 'ovMetric.quota_tightest': 'Quota più stretta',
 'ovMetric.subAvgTtft': 'Media {val}',
@@ -17871,6 +17920,7 @@ const I18N_MESSAGES_IT_IT = Object.freeze({
 'ovMetric.subTotalCost': 'Totale {cost}',
 'ovMetric.subStepCost': 'Passo {cost}',
 'ovMetric.subInOutTokens': 'In {inTok} · Out {outTok}',
+'ovMetric.subTodayCalls': '{calls} chiamate oggi',
 'ovMetric.subCtxRatio': '{used} / {limit}',
 'ovMetric.subQuotaPool': '{label}',
 'ovMetric.subQuotaPending': 'In attesa di sincronizzazione quota',
@@ -28967,7 +29017,7 @@ function createTelemetryPolling({runPoll,getContext,onStop}){
 let pollTimer = null;
 let pollDueAtMs = 0;
 let loopActive = false;
-let loopIntervalMs = 2000;
+let loopIntervalMs = 2500;
 let loopTickFn = null;
 let lastPollCompletedAtMs = 0;
 let removePollVisibilityListener = null;
@@ -28979,7 +29029,7 @@ return Math.min(loopIntervalMs,800);
 const hidden = typeof document !== 'undefined' && document.hidden;
 const remote = isWindowOverlayMode()&& readInjectedWindowBridge()?.isRemoteEndpoint;
 if(remote && hidden){
-return Math.max(loopIntervalMs,10000);
+return Math.max(loopIntervalMs,30000);
 }
 const active = telemetry?.activeConversation;
 const hasRunning = active?.isRunning || active?.aggregated?.isRunning ||
@@ -28987,7 +29037,7 @@ active?.status === 'CASCADE_RUN_STATUS_RUNNING' || telemetry?.runningConversatio
 if(!Array.isArray(telemetry?.runningConversations)|| hasRunning || consecutivePollFailures > 0){
 return loopIntervalMs;
 }
-return Math.max(loopIntervalMs,hidden ? 10000 : remote ? 6000 : 6500);
+return Math.max(loopIntervalMs,hidden ? 30000 : 15000);
 }
 function scheduleNextTelemetryPoll(){
 if(!loopActive || !loopTickFn || getContext().activeForceCount > 0)return;
@@ -29000,7 +29050,7 @@ clearTimeout(pollTimer);
 pollDueAtMs = dueAtMs;
 pollTimer = setTimeout(loopTickFn,delay);
 }
-function startAsyncTelemetryLoop(intervalMs = 2000){
+function startAsyncTelemetryLoop(intervalMs = 2500){
 stopAsyncTelemetryLoop();
 loopActive = true;
 loopIntervalMs = intervalMs;
@@ -39781,10 +39831,10 @@ const poolPrefix = tightestIsClaude
 : tightestIsArgon
 ? `A${tightestWinShort}`
 : tightestIsGemini
-? `G${tightestWinShort}`
+? `${tightestWinShort}`
 : tightest.windowTag === '5h'
 ? '5h'
-: wkTag;
+: wkCompact;
 return{
 roundedPct: rounded,
 shortText: t('capsule.quotaLeft',{pct: rounded}),
@@ -39800,8 +39850,8 @@ return `${c.label} ${c.windowTag} ${t('capsule.quotaLeft',{pct: cPct})}`;
 }
 function resolveQuotaCapsulePrefix(metricKey,quotaSum){
 const wkCompact = t('fmt.weekCompact');
-if(metricKey === 'gemini_5h')return 'G5h';
-if(metricKey === 'gemini_weekly')return `G${wkCompact}`;
+if(metricKey === 'gemini_5h')return '5h';
+if(metricKey === 'gemini_weekly')return wkCompact;
 if(metricKey === 'argon_weekly')return `A${wkCompact}`;
 if(metricKey === 'claude_5h')return 'C5h';
 if(metricKey === 'claude_weekly')return `C${wkCompact}`;
@@ -39870,6 +39920,8 @@ hideText,
 isCompact,
 graphic,
 dashOffset: ringCircumference,
+icon: showRing || showBar || isCompact ? '' : 'layers',
+prefix: isCompact ? '' : 'CW',
 text: isCompact ? '--' : '--%',
 toneClass: '',
 customHex: '',
@@ -39893,6 +39945,8 @@ hideText,
 isCompact,
 graphic,
 dashOffset: slotCtx.dashOffset,
+icon: showRing || showBar || isCompact ? '' : 'layers',
+prefix: isCompact ? '' : 'CW',
 text: isCompact ? String(Math.round(clampedPct)): `${Math.round(clampedPct)}%`,
 toneClass,
 customHex: stage.customHex || '',
@@ -40117,6 +40171,7 @@ hideText,
 isCompact,
 graphic,
 dashOffset: cacheDashOffset,
+prefix: isCompact ? '' : 'CC',
 text: valid ? formatPctNumber(numVal,{withSymbol: !isCompact}): isCompact ? '--' : '--%',
 toneClass,
 customHex: stage?.customHex || '',
@@ -40194,6 +40249,32 @@ hideText: false,
 isCompact,
 graphic: 'text',
 dashOffset: ringCircumference,
+icon: isCompact ? '' : 'sparkles',
+text: valid ? formatTokens(Number(tokVal)): '--',
+toneClass: '',
+customHex: '',
+running: false,
+warn: false,
+danger: false,
+};
+}
+if(metricKey === 'today_tokens'){
+const extraSegCls = isCompact ? ' is-slot-compact' : '';
+const tokVal = slotCtx.hasTelemetry ? slotCtx.todayTokens : null;
+const valid = tokVal != null && Number.isFinite(Number(tokVal))&& Number(tokVal)>= 0;
+return{
+hidden: false,
+metric: 'today_tokens',
+segClass: `wm-cap-slot wm-seg-tokens${extraSegCls}`,
+textClass: 'wm-slot-text wm-tokens-text',
+showRing: false,
+showBar: false,
+barPct: 0,
+hideText: false,
+isCompact,
+graphic: 'text',
+dashOffset: ringCircumference,
+icon: isCompact ? '' : 'calendar',
 text: valid ? formatTokens(Number(tokVal)): '--',
 toneClass: '',
 customHex: '',
@@ -40493,6 +40574,24 @@ subText: t('ovMetric.subInOutTokens',{
 inTok: formatTokens(inTok + cacheTok),
 outTok: formatTokens(outTok),
 }),
+subClass: 'cell-sub',
+};
+}
+if(metricKey === 'today_tokens'){
+const today = cellCtx.today || null;
+const hasToday = today != null && Number.isFinite(Number(today.totalTokens));
+const totalTok = hasToday ? Math.max(0,Number(today.totalTokens)): 0;
+const calls = hasToday ? Math.max(0,Number(today.calls || 0)): 0;
+return{
+key: 'today_tokens',
+label: t('ovMetric.today_tokens'),
+icon: 'chart-bar',
+iconSize: 11,
+isPulsing: false,
+valueText: hasToday ? formatTokens(totalTok): '—',
+valueClass: 'cell-value',
+customHex: '',
+subText: t('ovMetric.subTodayCalls',{calls}),
 subClass: 'cell-sub',
 };
 }
@@ -42128,6 +42227,7 @@ const base = resolveOverviewMetricCell(p.key,{
 active,
 ctx,
 quotas,
+today: data?.consumption?.presets?.today?.account || null,
 settings: effectiveSettings,
 hasSubagents,
 unitMode: cardUnitMode,
@@ -49182,6 +49282,11 @@ capActive.totalTokens != null ||
 capInTok + capCacheTok + capOutTok > 0
 ? Math.max(0,Number(capActive.totalTokens ?? capInTok + capCacheTok + capOutTok))
 : null;
+const todayAcc = data.consumption?.presets?.today?.account || null;
+const todayTokens =
+todayAcc != null && Number.isFinite(Number(todayAcc.totalTokens))
+? Math.max(0,Number(todayAcc.totalTokens))
+: null;
 return{
 hasTelemetry: true,
 settings: data.settings ||{},
@@ -49207,10 +49312,11 @@ sessionCost:
 scopedConv?.sessionCostUsd ?? aggregated?.sessionCostUsd ?? activeConv.sessionCostUsd ?? null,
 cacheHitPct:
 Number(capActive.stepCount || 0)> 0
-? capActive.latestCacheHitPct ?? capActive.sessionCacheHitPct ?? null
+? capActive.sessionCacheHitPct ?? capActive.latestCacheHitPct ?? null
 : null,
 latestPromptTokens: capActive.latestPromptTokens ?? null,
 sessionTokens,
+todayTokens,
 promptCache: activeConv.promptCache || null,
 quotas: data.quotas,
 };
@@ -49329,6 +49435,9 @@ prefixSpan,
 textSpan,
 ringMounted: isCtx,
 barMounted: false,
+iconEl: null,
+iconName: '',
+iconMounted: false,
 prefixMounted: false,
 heldTtft: null,
 };
@@ -49336,7 +49445,7 @@ heldTtft: null,
 
 function syncCapsuleSlotNodes(capsuleSlots,capsuleSeps,slotKeys,slotCtx){
 let visRank = 0;
-const visRanks =[0,0,0,0,0];
+const visRanks = new Array(capsuleSlots.length).fill(0);
 for(let i = 0;i < capsuleSlots.length;i += 1){
 const slot = capsuleSlots[i];
 const metricKey = i < slotKeys.length ? slotKeys[i]: 'none';
@@ -49383,6 +49492,23 @@ slot.barMounted = true;
 } else if(!pres.showBar && slot.barMounted){
 slot.miniBarEl.remove();
 slot.barMounted = false;
+}
+const iconName = pres.hideText ? '' : String(pres.icon || '');
+if(iconName){
+if(!slot.iconEl){
+slot.iconEl = createSvgIcon(iconName,{size: 11,className: 'wm-slot-icon'});
+slot.iconName = iconName;
+} else if(slot.iconName !== iconName){
+patchSvgIcon(slot.iconEl,iconName);
+slot.iconName = iconName;
+}
+if(!slot.iconMounted){
+slot.el.insertBefore(slot.iconEl,slot.prefixMounted ? slot.prefixSpan : slot.textSpan);
+slot.iconMounted = true;
+}
+} else if(slot.iconMounted && slot.iconEl){
+slot.iconEl.remove();
+slot.iconMounted = false;
 }
 const prefixText = pres.hideText ? '' : String(pres.prefix || '');
 if(prefixText){
@@ -49506,10 +49632,16 @@ createCapsuleSlotNode(1,'ttft'),
 createCapsuleSlotNode(2,'context'),
 createCapsuleSlotNode(3,'none'),
 createCapsuleSlotNode(4,'none'),
+createCapsuleSlotNode(5,'none'),
+createCapsuleSlotNode(6,'none'),
+createCapsuleSlotNode(7,'none'),
 ];
 const capsuleSeps =[
 h('span',{className: 'wm-sep wm-sep-speed','data-sep-for-rank': '2'}),
 h('span',{className: 'wm-sep wm-sep-quota','data-sep-for-rank': '3'}),
+h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
+h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
+h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
 h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
 h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
 ];
@@ -49531,6 +49663,12 @@ capsuleSeps[2],
 capsuleSlots[3].el,
 capsuleSeps[3],
 capsuleSlots[4].el,
+capsuleSeps[4],
+capsuleSlots[5].el,
+capsuleSeps[5],
+capsuleSlots[6].el,
+capsuleSeps[6],
+capsuleSlots[7].el,
 ]
 );
 const capsuleCluster = h('div',{className: 'preview-capsule-cluster'},[
@@ -63600,6 +63738,18 @@ customHex: '',
 pillPct: null,
 };
 }
+case 'today_tokens':{
+const tokStr = Number.isFinite(Number(safeCtx.todayTokens))
+? formatTokens(Number(safeCtx.todayTokens))
+: '3.2M';
+return{
+prefix: isCompact ? '' : t('fmt.capsuleTodayPrefix'),
+text: isCompact ? tokStr : `${tokStr} tok`,
+tone: 'muted',
+customHex: '',
+pillPct: null,
+};
+}
 case 'quota_auto':
 case 'gemini_5h':
 case 'gemini_weekly':
@@ -64895,7 +65045,7 @@ onReorderSlots: commitTopbarSlots,
 const mountAddSlot = createCanvasAddSlot({
 dataTarget: 'topbar-slot',
 onClick:(btnEl)=>{
-if(draftTopbarSlots.length >= 5)return;
+if(draftTopbarSlots.length >= MAX_TOPBAR_SLOTS)return;
 const options = getCapsuleMetricOptions({
 quotas: latestQuotas,
 selectedSlots: draftTopbarSlots,
@@ -64910,7 +65060,7 @@ title: t('settings.str.canvasAddCapsuleTitle'),
 items: draftTopbarSlots,
 options,
 onSelect:(nextVal)=>{
-if(draftTopbarSlots.length >= 5 || draftTopbarSlots.includes(nextVal))return;
+if(draftTopbarSlots.length >= MAX_TOPBAR_SLOTS || draftTopbarSlots.includes(nextVal))return;
 commitTopbarSlots([...draftTopbarSlots,nextVal]);
 },
 });
@@ -65206,8 +65356,8 @@ includeCacheTtl: true,
 });
 mountAddSlot.setState({
 visible:
-draftTopbarSlots.length < 5 && hasUnusedOption(draftTopbarSlots,capsuleOptions),
-ariaLabel: t('settings.str.addCapsuleSlot',{count: draftTopbarSlots.length,max: 5}),
+draftTopbarSlots.length < MAX_TOPBAR_SLOTS && hasUnusedOption(draftTopbarSlots,capsuleOptions),
+ariaLabel: t('settings.str.addCapsuleSlot',{count: draftTopbarSlots.length,max: MAX_TOPBAR_SLOTS}),
 });
 mountSection.refs.setBadge(
 t('settings.str.mountBadge',{count: draftTopbarSlots.length})
@@ -77590,10 +77740,16 @@ createCapsuleSlotNode(1,'ttft'),
 createCapsuleSlotNode(2,'context'),
 createCapsuleSlotNode(3,'none'),
 createCapsuleSlotNode(4,'none'),
+createCapsuleSlotNode(5,'none'),
+createCapsuleSlotNode(6,'none'),
+createCapsuleSlotNode(7,'none'),
 ];
 const capsuleSeps =[
 h('span',{className: 'wm-sep wm-sep-speed','data-sep-for-rank': '2'}),
 h('span',{className: 'wm-sep wm-sep-quota','data-sep-for-rank': '3'}),
+h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
+h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
+h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
 h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
 h('span',{className: 'wm-sep','data-sep-for-rank': '',hidden: true}),
 ];
@@ -77695,7 +77851,7 @@ return fallback && fallback !== 'none' ? fallback : '';
 }
 function resolveTargetViewForCapsuleSlot(slotKey){
 if(!slotKey)return '';
-if(slotKey === 'cost' || slotKey === 'session_cost')return 'consumption';
+if(slotKey === 'cost' || slotKey === 'session_cost' || slotKey === 'today_tokens')return 'consumption';
 if(
 slotKey === 'tps' ||
 slotKey === 'stream_tps' ||
@@ -77784,6 +77940,12 @@ capsuleSeps[2],
 capsuleSlots[3].el,
 capsuleSeps[3],
 capsuleSlots[4].el,
+capsuleSeps[4],
+capsuleSlots[5].el,
+capsuleSeps[5],
+capsuleSlots[6].el,
+capsuleSeps[6],
+capsuleSlots[7].el,
 updateDot,
 ]
 );
@@ -78437,7 +78599,7 @@ setMultiOpen(true,{pinned: false,instant: true});
 } else if(carryOverTooltipOpen){
 setTooltipOpen(true,{instant: true});
 }
-const stopPolling = startAsyncTelemetryLoop(2000);
+const stopPolling = startAsyncTelemetryLoop(2500);
 scope.add(stopPolling);
 const handle ={
 bundleVersion,

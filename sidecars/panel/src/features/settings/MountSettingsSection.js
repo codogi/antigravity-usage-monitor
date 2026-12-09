@@ -18,6 +18,7 @@ import {
   DEFAULT_TOPBAR_MULTI_SESSION_MODE as DEFAULT_CLIENT_TOPBAR_MULTI_SESSION_MODE,
   DEFAULT_TOPBAR_SLOTS as DEFAULT_CLIENT_TOPBAR_SLOTS,
   MAX_POPOVER_WIDTH as MAX_CLIENT_POPOVER_WIDTH,
+  MAX_TOPBAR_SLOTS,
   MIN_POPOVER_WIDTH as MIN_CLIENT_POPOVER_WIDTH,
   normalizeCapsuleClickAction,
   normalizeCapsuleHoverMode,
@@ -746,7 +747,7 @@ export function MountSettingsSection({
   const mountAddSlot = createCanvasAddSlot({
     dataTarget: 'topbar-slot',
     onClick: (btnEl) => {
-      if (draftTopbarSlots.length >= 5) return;
+      if (draftTopbarSlots.length >= MAX_TOPBAR_SLOTS) return;
       const options = getCapsuleMetricOptions({
         quotas: latestQuotas,
         selectedSlots: draftTopbarSlots,
@@ -761,7 +762,7 @@ export function MountSettingsSection({
         items: draftTopbarSlots,
         options,
         onSelect: (nextVal) => {
-          if (draftTopbarSlots.length >= 5 || draftTopbarSlots.includes(nextVal)) return;
+          if (draftTopbarSlots.length >= MAX_TOPBAR_SLOTS || draftTopbarSlots.includes(nextVal)) return;
           commitTopbarSlots([...draftTopbarSlots, nextVal]);
         },
       });
@@ -1070,8 +1071,8 @@ export function MountSettingsSection({
     });
     mountAddSlot.setState({
       visible:
-        draftTopbarSlots.length < 5 && hasUnusedOption(draftTopbarSlots, capsuleOptions),
-      ariaLabel: t('settings.str.addCapsuleSlot', { count: draftTopbarSlots.length, max: 5 }),
+        draftTopbarSlots.length < MAX_TOPBAR_SLOTS && hasUnusedOption(draftTopbarSlots, capsuleOptions),
+      ariaLabel: t('settings.str.addCapsuleSlot', { count: draftTopbarSlots.length, max: MAX_TOPBAR_SLOTS }),
     });
     mountSection.refs.setBadge(
       t('settings.str.mountBadge', { count: draftTopbarSlots.length })

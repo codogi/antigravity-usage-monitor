@@ -624,15 +624,20 @@ export async function executeTelemetryAction(data, opts = {}) {
       await ensureLsEndpointDiscovered({ force: false });
     }
     if (isRemote || lsRuntimeEndpoint.baseUrl) {
-      if (force && Date.now() - cloudSyncState.lastAttemptMs > 15_000) {
-        await Promise.race([
-          syncCloudCatalog({ force: true }).catch(() => {}),
-          new Promise((r) => setTimeout(r, 1200)),
-        ]);
-      } else {
-        syncCloudCatalog({ force: false }).catch(() => {});
+      const reqSettings = loadSettings();
+      if (reqSettings.pluginUpdateMode !== 'off') {
+        if (force && Date.now() - cloudSyncState.lastAttemptMs > 15_000) {
+          await Promise.race([
+            syncCloudCatalog({ force: true }).catch(() => {}),
+            new Promise((r) => setTimeout(r, 1200)),
+          ]);
+        } else {
+          syncCloudCatalog({ force: false }).catch(() => {});
+        }
+        if (reqSettings.displayCurrency !== 'USD') {
+          syncFxRates({ force: false }).catch(() => {});
+        }
       }
-      syncFxRates({ force: false }).catch(() => {});
     }
   }
   const rawScope = String(data?.scope || '').trim();

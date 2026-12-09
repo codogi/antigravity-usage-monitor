@@ -194,17 +194,23 @@ export function mountWindowOverlay() {
       [multiDot, multiLabel]
     );
 
-    // 构建可复用的预占胶囊槽位节点（由 CapsuleBarWidget 共享创建，支持 1..5 项动态槽位）
+    // 构建可复用的预占胶囊槽位节点（由 CapsuleBarWidget 共享创建，支持 1..8 项动态槽位）
     const capsuleSlots = [
       createCapsuleSlotNode(0, 'tps'),
       createCapsuleSlotNode(1, 'ttft'),
       createCapsuleSlotNode(2, 'context'),
       createCapsuleSlotNode(3, 'none'),
       createCapsuleSlotNode(4, 'none'),
+      createCapsuleSlotNode(5, 'none'),
+      createCapsuleSlotNode(6, 'none'),
+      createCapsuleSlotNode(7, 'none'),
     ];
     const capsuleSeps = [
       h('span', { className: 'wm-sep wm-sep-speed', 'data-sep-for-rank': '2' }),
       h('span', { className: 'wm-sep wm-sep-quota', 'data-sep-for-rank': '3' }),
+      h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
+      h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
+      h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
       h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
       h('span', { className: 'wm-sep', 'data-sep-for-rank': '', hidden: true }),
     ];
@@ -310,7 +316,7 @@ export function mountWindowOverlay() {
 
     function resolveTargetViewForCapsuleSlot(slotKey) {
       if (!slotKey) return '';
-      if (slotKey === 'cost' || slotKey === 'session_cost') return 'consumption';
+      if (slotKey === 'cost' || slotKey === 'session_cost' || slotKey === 'today_tokens') return 'consumption';
       if (
         slotKey === 'tps' ||
         slotKey === 'stream_tps' ||
@@ -400,6 +406,12 @@ export function mountWindowOverlay() {
         capsuleSlots[3].el,
         capsuleSeps[3],
         capsuleSlots[4].el,
+        capsuleSeps[4],
+        capsuleSlots[5].el,
+        capsuleSeps[5],
+        capsuleSlots[6].el,
+        capsuleSeps[6],
+        capsuleSlots[7].el,
         updateDot,
       ]
     );
@@ -1098,7 +1110,7 @@ export function mountWindowOverlay() {
     } else if (carryOverTooltipOpen) {
       setTooltipOpen(true, { instant: true });
     }
-    const stopPolling = startAsyncTelemetryLoop(2000);
+    const stopPolling = startAsyncTelemetryLoop(2500);
     scope.add(stopPolling);
 
     const handle = {

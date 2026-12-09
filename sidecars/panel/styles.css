@@ -12610,9 +12610,9 @@ html[data-standalone="true"] .app-shell {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 28px;
-  padding: 0 9px;
+  padding: 0 8px;
   margin: 0;
   background: transparent;
   color: var(--text-secondary);
@@ -12680,8 +12680,10 @@ html[data-standalone="true"] .app-shell {
 
 .wm-ctx-seg {
   justify-content: center;
-  gap: 5px;
-  width: 58px;
+  gap: 4px;
+  width: auto;
+  min-width: 68px;
+  padding: 0 2px;
 }
 
 .wm-ring-svg {
@@ -12952,6 +12954,14 @@ html[data-standalone="true"] .app-shell {
   padding: 0 2px;
 }
 
+.wm-slot-icon {
+  width: 11px;
+  height: 11px;
+  color: var(--text-muted);
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
 .wm-slot-prefix {
   display: inline-block;
   font-size: inherit;
@@ -12975,21 +12985,32 @@ html[data-standalone="true"] .app-shell {
 }
 
 .wm-seg-cache {
-  width: 48px;
+  width: auto;
+  min-width: 56px;
+  gap: 4px;
+  padding: 0 2px;
 }
 
 .wm-cache-text {
-  width: 48px;
-  text-align: center;
+  width: auto;
+  min-width: 34px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-primary);
 }
 
 .wm-seg-tokens {
-  width: 52px;
+  width: auto;
+  min-width: 46px;
+  gap: 4px;
 }
 
 .wm-tokens-text {
-  width: 52px;
-  text-align: center;
+  width: auto;
+  min-width: 32px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-primary);
 }
 
 .wm-cap-slot.tone-good,
@@ -13129,9 +13150,15 @@ html[data-standalone="true"] .app-shell {
 :host(.wm-capsule-host[data-layout="compact"]) .wm-cap-slot[data-vis-rank="3"],
 :host(.wm-capsule-host[data-layout="compact"]) .wm-cap-slot[data-vis-rank="4"],
 :host(.wm-capsule-host[data-layout="compact"]) .wm-cap-slot[data-vis-rank="5"],
+:host(.wm-capsule-host[data-layout="compact"]) .wm-cap-slot[data-vis-rank="6"],
+:host(.wm-capsule-host[data-layout="compact"]) .wm-cap-slot[data-vis-rank="7"],
+:host(.wm-capsule-host[data-layout="compact"]) .wm-cap-slot[data-vis-rank="8"],
 :host(.wm-capsule-host[data-layout="compact"]) .wm-sep[data-sep-for-rank="3"],
 :host(.wm-capsule-host[data-layout="compact"]) .wm-sep[data-sep-for-rank="4"],
-:host(.wm-capsule-host[data-layout="compact"]) .wm-sep[data-sep-for-rank="5"] {
+:host(.wm-capsule-host[data-layout="compact"]) .wm-sep[data-sep-for-rank="5"],
+:host(.wm-capsule-host[data-layout="compact"]) .wm-sep[data-sep-for-rank="6"],
+:host(.wm-capsule-host[data-layout="compact"]) .wm-sep[data-sep-for-rank="7"],
+:host(.wm-capsule-host[data-layout="compact"]) .wm-sep[data-sep-for-rank="8"] {
   display: none !important;
 }
 
@@ -13139,10 +13166,16 @@ html[data-standalone="true"] .app-shell {
 :host(.wm-capsule-host[data-layout="minimal"]) .wm-cap-slot[data-vis-rank="3"],
 :host(.wm-capsule-host[data-layout="minimal"]) .wm-cap-slot[data-vis-rank="4"],
 :host(.wm-capsule-host[data-layout="minimal"]) .wm-cap-slot[data-vis-rank="5"],
+:host(.wm-capsule-host[data-layout="minimal"]) .wm-cap-slot[data-vis-rank="6"],
+:host(.wm-capsule-host[data-layout="minimal"]) .wm-cap-slot[data-vis-rank="7"],
+:host(.wm-capsule-host[data-layout="minimal"]) .wm-cap-slot[data-vis-rank="8"],
 :host(.wm-capsule-host[data-layout="minimal"]) .wm-sep[data-sep-for-rank="2"],
 :host(.wm-capsule-host[data-layout="minimal"]) .wm-sep[data-sep-for-rank="3"],
 :host(.wm-capsule-host[data-layout="minimal"]) .wm-sep[data-sep-for-rank="4"],
 :host(.wm-capsule-host[data-layout="minimal"]) .wm-sep[data-sep-for-rank="5"],
+:host(.wm-capsule-host[data-layout="minimal"]) .wm-sep[data-sep-for-rank="6"],
+:host(.wm-capsule-host[data-layout="minimal"]) .wm-sep[data-sep-for-rank="7"],
+:host(.wm-capsule-host[data-layout="minimal"]) .wm-sep[data-sep-for-rank="8"],
 :host(.wm-capsule-host[data-layout="minimal"]) .wm-multi-label {
   display: none !important;
 }
@@ -13156,10 +13189,16 @@ html[data-standalone="true"] .app-shell {
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="3"],
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="4"],
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="5"],
+:host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="6"],
+:host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="7"],
+:host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="8"],
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-sep[data-sep-for-rank="2"],
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-sep[data-sep-for-rank="3"],
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-sep[data-sep-for-rank="4"],
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-sep[data-sep-for-rank="5"],
+:host(.wm-capsule-host[data-layout="ring-only"]) .wm-sep[data-sep-for-rank="6"],
+:host(.wm-capsule-host[data-layout="ring-only"]) .wm-sep[data-sep-for-rank="7"],
+:host(.wm-capsule-host[data-layout="ring-only"]) .wm-sep[data-sep-for-rank="8"],
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="1"] .wm-ctx-pct,
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="1"] .wm-slot-prefix,
 :host(.wm-capsule-host[data-layout="ring-only"]) .wm-cap-slot[data-vis-rank="1"] .wm-quota-text,

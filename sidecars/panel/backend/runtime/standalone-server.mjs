@@ -908,19 +908,23 @@ export function createStandaloneWebServer(options = {}) {
       const startupSettings = loadSettings();
       ensureCliStatusLineConfigured({ enabled: startupSettings.enableCliStatusLine !== false });
       ensureCliUsageHookConfigured({ enabled: startupSettings.enableCliUsageHook === true });
-      const endpointReady = lsRuntimeEndpoint.baseUrl
-        ? Promise.resolve(true)
-        : ensureLsEndpointDiscovered({ force: false });
-      endpointReady.then(async (ok) => {
-        if (!ok) {
-          const { warmCliFallbackQuotaSummary } = await import('../upstream/rpc.mjs');
-          warmCliFallbackQuotaSummary();
-          return;
+      if (startupSettings.pluginUpdateMode !== 'off') {
+        const endpointReady = lsRuntimeEndpoint.baseUrl
+          ? Promise.resolve(true)
+          : ensureLsEndpointDiscovered({ force: false });
+        endpointReady.then(async (ok) => {
+          if (!ok) {
+            const { warmCliFallbackQuotaSummary } = await import('../upstream/rpc.mjs');
+            warmCliFallbackQuotaSummary();
+            return;
+          }
+          const { syncCloudCatalog } = await import('../updater/plugin-updater.mjs');
+          await syncCloudCatalog({ force: false });
+        }).catch(() => {});
+        if (startupSettings.displayCurrency !== 'USD') {
+          syncFxRates({ force: false }).catch(() => {});
         }
-        const { syncCloudCatalog } = await import('../updater/plugin-updater.mjs');
-        await syncCloudCatalog({ force: false });
-      }).catch(() => {});
-      syncFxRates({ force: false }).catch(() => {});
+      }
     }
 
     const srv = http.createServer((req, res) => {
