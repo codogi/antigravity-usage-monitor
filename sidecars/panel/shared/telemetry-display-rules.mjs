@@ -372,6 +372,101 @@ export function resolveCapsuleQuotaSlotPct(quotas, slotKey) {
 }
 
 /**
+ * 解析当前配额快照中的周额度重置 ISO 时间戳（优先当前活跃池，其次全局 weekly，其次 Gemini/任意可用池）。
+ *
+ * @param {object|null|undefined} quotas
+ * @returns {string|null}
+ */
+export function resolveWeeklyResetIsoTime(quotas) {
+  if (!quotas || typeof quotas !== 'object') return null;
+  const isValidIso = (val) => {
+    if (typeof val !== 'string' || !val.trim()) return false;
+    const ms = Date.parse(val);
+    return Number.isFinite(ms) && ms > 0;
+  };
+  const activePool = quotas.activePool;
+  if (activePool && isValidIso(activePool.weeklyResetTime)) {
+    return activePool.weeklyResetTime;
+  }
+  const weekly = quotas.weekly;
+  if (weekly && isValidIso(weekly.resetTime)) {
+    return weekly.resetTime;
+  }
+  const pools = Array.isArray(quotas.pools) ? quotas.pools : [];
+  const geminiPool = pools.find(
+    (p) =>
+      isValidIso(p?.weeklyResetTime) &&
+      /gemini|carbon|argon/i.test(String(p?.poolKey || p?.poolLabel || ''))
+  );
+  if (geminiPool) return geminiPool.weeklyResetTime;
+  let earliestIso = null;
+  let earliestMs = Infinity;
+  for (const p of pools) {
+    if (!isValidIso(p?.weeklyResetTime)) continue;
+    const ms = Date.parse(p.weeklyResetTime);
+    if (ms < earliestMs) {
+      earliestMs = ms;
+      earliestIso = p.weeklyResetTime;
+    }
+  }
+  return earliestIso;
+}
+
+/**
+ * 格式化适用于胶囊槽位与 CLI 状态栏的紧凑周额度重置倒计时（如 `4d 3h` / `5h 24m` / `42m` / `<1m`）。
+ *
+ * @param {string|null|undefined} isoTime
+ * @param {number} [nowMs=Date.now()]
+ * @param {{ compact?: boolean }} [options]
+ * @returns {{ text: string, remainingMs: number|null, isImminent: boolean }}
+ */
+export function formatCompactWeeklyCountdown(
+  isoTime,
+  nowMs = Date.now(),
+  { compact = false } = {}
+) {
+  if (!isoTime) {
+    return { text: '--', remainingMs: null, isImminent: false };
+  }
+  const targetMs = Date.parse(isoTime);
+  if (!Number.isFinite(targetMs) || targetMs <= 0) {
+    return { text: '--', remainingMs: null, isImminent: false };
+  }
+  const diffMs = targetMs - nowMs;
+  if (diffMs <= 0) {
+    return { text: '0m', remainingMs: 0, isImminent: true };
+  }
+  if (diffMs < 60_000) {
+    return { text: '<1m', remainingMs: diffMs, isImminent: true };
+  }
+  const totalMinutes = Math.floor(diffMs / 60_000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+  const isImminent = diffMs <= 3_600_000;
+
+  if (days > 0) {
+    return {
+      text: compact ? `${days}d${hours}h` : `${days}d ${hours}h`,
+      remainingMs: diffMs,
+      isImminent,
+    };
+  }
+  if (hours > 0) {
+    return {
+      text: compact ? `${hours}h${minutes}m` : `${hours}h ${minutes}m`,
+      remainingMs: diffMs,
+      isImminent,
+    };
+  }
+  return {
+    text: `${minutes}m`,
+    remainingMs: diffMs,
+    isImminent,
+  };
+}
+
+/**
  * 使用最大余数法（Hamilton 方法）将各非零分桶等比缩放至目标整数总和，
  * 保证 0 值通道绝不被凭空分配余数，且缩放后各分桶之和精确等于 `targetTotal`。
  *

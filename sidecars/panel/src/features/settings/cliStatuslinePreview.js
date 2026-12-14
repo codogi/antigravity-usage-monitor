@@ -10,6 +10,10 @@ import {
 import { resolveSpecificQuotaSlotSummary } from '../../registries/metricRegistry.js';
 import { t } from '../../i18n/index.js';
 import { resolveCliSlotConfig } from '../../../shared/settings-normalization.mjs';
+import {
+  formatCompactWeeklyCountdown,
+  resolveWeeklyResetIsoTime,
+} from '../../../shared/telemetry-display-rules.mjs';
 
 function stageToneForCli(stage, fallbackTone = 'normal') {
   if (!stage || stage.stageIndex < 0) return { tone: fallbackTone, customHex: '' };
@@ -124,6 +128,17 @@ export function formatCliPreviewSlot(slotKey, slotCtx) {
         prefix: isCompact ? '' : t('fmt.capsuleTodayPrefix'),
         text: isCompact ? tokStr : `${tokStr} tok`,
         tone: 'muted',
+        customHex: '',
+        pillPct: null,
+      };
+    }
+    case 'weekly_reset': {
+      const resetIso = resolveWeeklyResetIsoTime(quotas);
+      const countdown = formatCompactWeeklyCountdown(resetIso, Date.now(), { compact: isCompact });
+      return {
+        prefix: isCompact ? '' : `${wkCompact} `,
+        text: countdown.text === '--' ? '4d 3h' : countdown.text,
+        tone: countdown.isImminent ? 'good' : 'muted',
         customHex: '',
         pillPct: null,
       };

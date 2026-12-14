@@ -631,6 +631,7 @@ export const cssOrder = [
   'src/styles/views-consumption.css',
   'src/styles/views-tables.css',
   'src/styles/views-settings.css',
+  'src/styles/views-dashboard.css',
   'src/styles/overlay.css',
 ];
 
@@ -731,6 +732,8 @@ export const jsOrder = [
   'src/components/widgets/StepTableWidget.js',
   'src/components/widgets/ConsumptionBreakdownRows.js',
   'src/components/widgets/SafetyMonitorCard.js',
+  'src/components/widgets/UsageTrendCard.js',
+  'src/components/widgets/CumulativeQuotaCard.js',
   'src/components/settings/structurePreviewMock.js',
   'src/components/settings/CollapsibleSection.js',
   'src/components/settings/CanvasSlotMenu.js',
@@ -769,6 +772,7 @@ export const jsOrder = [
   'src/features/steps/stepsViewModel.js',
   'src/features/steps/StepsSummaryPanel.js',
   'src/views/StepsDetailView.js',
+  'src/views/CustomDashboardView.js',
   'src/views/SettingsView.js',
   'src/App.js',
   'src/components/layout/overlayHostAnchors.js',

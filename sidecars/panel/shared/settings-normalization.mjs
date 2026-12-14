@@ -112,6 +112,7 @@ export const TOPBAR_SLOT_KEYS = Object.freeze([
   'argon_weekly',
   'claude_5h',
   'claude_weekly',
+  'weekly_reset',
 ]);
 
 export const DEFAULT_TOPBAR_SLOTS = Object.freeze([
@@ -122,6 +123,7 @@ export const DEFAULT_TOPBAR_SLOTS = Object.freeze([
   'today_tokens',
   'gemini_5h',
   'gemini_weekly',
+  'weekly_reset',
 ]);
 export const MIN_TOPBAR_SLOTS = 1;
 export const MAX_TOPBAR_SLOTS = 8;

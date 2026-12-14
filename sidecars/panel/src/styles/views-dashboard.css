@@ -1,0 +1,316 @@
+/*
+ * 默认自定义工作台视图样式表 (views-dashboard.css).
+ * 包含：
+ * 1. 顶部实时胶囊栏 (.dash-capsule-panel, .dash-capsule-row, .dash-capsule-slots)
+ * 2. 中部消费概览自定义账单周期快捷按钮 (.dash-custom-range-bar, .dash-billing-cycle-btn)
+ * 3. 底部多任务并发平铺明细卡片、用量统计与分页器 (.dash-tasks-*, .dash-task-*, .dash-page-*)
+ */
+
+.dash-view-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.dash-content-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+/* --- 1. 顶部实时胶囊栏 (Top Live Capsule Bar) --- */
+.dash-capsule-panel {
+  padding: var(--space-2) var(--space-3);
+}
+
+.dash-capsule-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.dash-capsule-multi-btn {
+  flex-shrink: 0;
+}
+
+.dash-capsule-slots {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dash-capsule-slots .wm-metric {
+  min-width: 0;
+}
+
+.dash-capsule-slots .wm-sep {
+  height: 11px;
+}
+
+/* --- 2. 中部自定义账单周期快捷按钮 --- */
+.dash-custom-range-bar {
+  gap: 6px;
+}
+
+.dash-billing-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+/* --- 3. 底部多任务并发平铺明细卡片 --- */
+.dash-tasks-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dash-tasks-head {
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash-tasks-empty {
+  padding: var(--space-4) 0;
+  text-align: center;
+  font-size: var(--fs-md);
+}
+
+.dash-tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dash-task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-radius: var(--radius-sm);
+  background: var(--modern-surface-subtle);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+  transition:
+    border-color var(--dur-instant) var(--ease-fast),
+    background-color var(--dur-instant) var(--ease-fast);
+}
+
+.dash-task-card.is-running {
+  border-color: color-mix(in srgb, var(--metric-ok) 36%, var(--border-hairline));
+  background: color-mix(in srgb, var(--metric-ok) 4%, var(--modern-surface-subtle));
+}
+
+.dash-task-header {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--dur-instant) var(--ease-fast);
+}
+
+.dash-task-header:hover {
+  background: var(--modern-surface-hover);
+}
+
+.dash-task-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dash-task-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.dash-task-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.dash-task-card.is-running .dash-task-dot {
+  background: var(--metric-ok);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--metric-ok) 22%, transparent);
+}
+
+.dash-task-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.dash-task-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  line-height: 1.35;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dash-task-status-badge.is-running {
+  color: var(--metric-ok);
+  background: color-mix(in srgb, var(--metric-ok) 14%, transparent);
+}
+
+.dash-task-status-badge.is-idle {
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+.dash-task-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dash-task-toggle-btn .svg-icon {
+  transition: transform var(--dur-instant) var(--ease-fast);
+}
+
+.dash-task-toggle-btn.is-open .svg-icon {
+  transform: rotate(180deg);
+}
+
+.dash-task-stats-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  padding-left: 13px;
+}
+
+.dash-task-stat {
+  white-space: nowrap;
+}
+
+.dash-task-stat.is-cost {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+.dash-task-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+  border-top: 1px solid var(--border-hairline);
+  background: var(--modern-surface-card);
+}
+
+.dash-task-body[hidden],
+.dash-task-steps-hint[hidden],
+.dash-task-footer[hidden],
+.dash-task-more-btn[hidden],
+.dash-task-pager[hidden],
+.dash-tasks-empty[hidden],
+.dash-idle-more-btn[hidden] {
+  display: none !important;
+}
+
+.dash-task-body .table-viewport {
+  flex: none;
+  overflow-y: visible;
+  overflow-x: auto;
+  background: transparent;
+}
+
+.dash-task-body .data-table th {
+  position: static;
+  background: transparent;
+}
+
+.dash-task-steps-hint {
+  padding: var(--space-3) 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+
+.dash-task-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.dash-task-footer-hint {
+  font-size: var(--fs-xs);
+}
+
+.dash-task-more-btn {
+  font-size: var(--fs-xs);
+  color: var(--accent-primary);
+  padding: 2px 8px;
+}
+
+.dash-task-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.dash-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  font-size: var(--fs-xs);
+}
+
+.dash-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dash-page-indicator {
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.dash-idle-more-btn {
+  align-self: center;
+  padding: 4px 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}

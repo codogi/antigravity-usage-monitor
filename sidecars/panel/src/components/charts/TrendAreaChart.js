@@ -13,7 +13,7 @@ import {
   patchStyleVar,
   patchText,
 } from '../../core/domPatch.js';
-import { formatDateSpanBadge, formatShortMonthName, formatTokensPrecise, formatTrendSlotFullLabel, formatUsd } from '../../core/formatters.js';
+import { formatDateSpanBadge, formatPctNumber, formatShortMonthName, formatTokensPrecise, formatTrendSlotFullLabel, formatUsd } from '../../core/formatters.js';
 import { SVG_NS } from '../../icons/SvgIcon.js';
 import { getEffectiveLocale, t } from '../../i18n/index.js';
 import { createConsumptionBreakdownContent } from '../widgets/ConsumptionTooltipContent.js';
@@ -28,6 +28,45 @@ let chartUidCounter = 0;
 function safeSlotTokens(v) {
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function normalizeTrendValueMode(mode) {
+  return mode === 'usdPerPct' || mode === 'tokensPerPct' ? mode : 'tokens';
+}
+
+function resolveSlotEfficiencyEntry(slot, effPoolKey = '', effWindow = 'weekly') {
+  const pools = slot?.quotaEfficiency?.pools;
+  if (!pools || typeof pools !== 'object') return null;
+  const keys = Object.keys(pools);
+  if (keys.length === 0) return null;
+  const chosenKey = effPoolKey && pools[effPoolKey] ? effPoolKey : keys[0];
+  const poolObj = pools[chosenKey];
+  if (!poolObj) return null;
+  const winObj =
+    effWindow === '5h'
+      ? poolObj.win5h || poolObj.winWeekly || null
+      : poolObj.winWeekly || poolObj.win5h || null;
+  if (!winObj) return null;
+  return {
+    poolKey: chosenKey,
+    winKey: effWindow === '5h' && poolObj.win5h ? '5h' : poolObj.winWeekly ? 'weekly' : '5h',
+    consumedPct: Number(winObj.consumedPct) || 0,
+    usdPerPct: Number.isFinite(Number(winObj.usdPerPct)) && Number(winObj.usdPerPct) > 0
+      ? Number(winObj.usdPerPct)
+      : null,
+    tokensPerPct: Number.isFinite(Number(winObj.tokensPerPct)) && Number(winObj.tokensPerPct) > 0
+      ? Number(winObj.tokensPerPct)
+      : null,
+  };
+}
+
+function resolveSlotMetricValue(slot, valueMode, effPoolKey, effWindow) {
+  if (valueMode === 'tokens') {
+    return safeSlotTokens(slot?.tokens);
+  }
+  const eff = resolveSlotEfficiencyEntry(slot, effPoolKey, effWindow);
+  if (!eff) return null;
+  return valueMode === 'usdPerPct' ? eff.usdPerPct : eff.tokensPerPct;
 }
 
 /**
@@ -604,6 +643,16 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
   linePath.setAttribute('fill', 'none');
   svg.appendChild(linePath);
 
+  const nodeDotsGroup = document.createElementNS(SVG_NS, 'g');
+  nodeDotsGroup.setAttribute('class', 'trend-node-dots');
+  nodeDotsGroup.setAttribute('hidden', 'true');
+  svg.appendChild(nodeDotsGroup);
+
+  const pointLabelsGroup = document.createElementNS(SVG_NS, 'g');
+  pointLabelsGroup.setAttribute('class', 'trend-point-labels');
+  pointLabelsGroup.setAttribute('hidden', 'true');
+  svg.appendChild(pointLabelsGroup);
+
   // 悬停十字准星及焦点圆点
   const hoverLine = document.createElementNS(SVG_NS, 'line');
   hoverLine.setAttribute('class', 'trend-hover-line');
@@ -626,10 +675,21 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
     monoTitle: true,
   });
 
+  const quotaEffLabelEl = h('span', { className: 'cons-pop-eff-label', text: '' });
+  const quotaEffValEl = h('strong', { className: 'cons-pop-eff-val text-mono', text: '' });
+  const quotaEffEl = h('div', { className: 'cons-pop-eff-row', hidden: true }, [
+    quotaEffLabelEl,
+    quotaEffValEl,
+  ]);
+
   const tooltipEl = h(
     'div',
     { className: 'trend-tooltip is-rich-breakdown', hidden: true },
-    tooltipContent.children
+    [
+      ...tooltipContent.children.slice(0, -1),
+      quotaEffEl,
+      tooltipContent.children[tooltipContent.children.length - 1],
+    ]
   );
 
   // 底部对齐刻度轴（曲线模式）
@@ -695,6 +755,10 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
   let currentMaxTokens = 0;
   let currentIsHeatmap = false;
   let currentHmMode = 'day';
+  let currentValueMode = 'tokens';
+  let currentEffPoolKey = '';
+  let currentEffWindow = 'weekly';
+  let showPointLabels = false;
   let lastBuildSegmentsFn = null;
   let currentHeatmapWeeks = 0;
   let currentHeatmapFirstDow = 0;
@@ -713,6 +777,8 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
   let lastRenderSig = '';
   const vGridLinePool = [];
   const xAxisTickPool = [];
+  const nodeDotPool = [];
+  const pointLabelPool = [];
   const hmMonthPool = [];
   const hmCellPool = [];
 
@@ -731,6 +797,21 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
   function populateTooltipContent(slot) {
     const slotTok = safeSlotTokens(slot.tokens);
     const slotCost = Number.isFinite(Number(slot.costUsd)) ? Math.max(0, Number(slot.costUsd)) : 0;
+    const eff = resolveSlotEfficiencyEntry(slot, currentEffPoolKey, currentEffWindow);
+    const quotaEfficiency =
+      eff && (eff.usdPerPct !== null || eff.tokensPerPct !== null)
+        ? {
+            labelText: t('cons.quotaEffTooltipWithPct', {
+              pct: formatPctNumber(eff.consumedPct, { withSymbol: true }),
+            }),
+            usdText:
+              eff.usdPerPct !== null
+                ? `${formatUsd(eff.usdPerPct, { precise: eff.usdPerPct < 1 })}/1%`
+                : '',
+            tokText:
+              eff.tokensPerPct !== null ? `${formatTokensPrecise(eff.tokensPerPct)}/1%` : '',
+          }
+        : null;
     tooltipContent.update({
       title: slot.customTitle || formatTrendSlotFullLabel(slot) || slot.label || '--',
       calls: slot.calls,
@@ -745,6 +826,15 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
       outputTokens: slot.outputTokens,
       segments: Array.isArray(slot.modelSegments) ? slot.modelSegments : [],
     });
+    const showQe = Boolean(quotaEfficiency && (quotaEfficiency.usdText || quotaEfficiency.tokText));
+    patchAttr(quotaEffEl, 'hidden', !showQe);
+    if (showQe) {
+      patchText(quotaEffLabelEl, quotaEfficiency.labelText || t('cons.quotaEffTooltipLabel'));
+      patchText(
+        quotaEffValEl,
+        [quotaEfficiency.usdText, quotaEfficiency.tokText].filter(Boolean).join(' · ')
+      );
+    }
   }
 
   let cachedSvgRect = null;
@@ -915,7 +1005,7 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
     patchAttr(hoverLine, 'hidden', true);
     patchAttr(hoverDot, 'hidden', true);
     patchClasses(hoverDot, { 'is-tracking': false });
-    if (!currentIsHeatmap && currentMaxTokens > 0) {
+    if (!currentIsHeatmap && currentMaxTokens > 0 && !showPointLabels) {
       patchAttr(peakPill, 'hidden', false);
     }
     if (hoveredHighlightEls.length > 0) {
@@ -1255,6 +1345,21 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
         currentHmMode = nextHmMode;
       }
     }
+    let valueModeChanged = false;
+    if (opts && opts.valueMode !== undefined) {
+      const nextVm = normalizeTrendValueMode(opts.valueMode);
+      if (nextVm !== currentValueMode) {
+        clearHover();
+        currentValueMode = nextVm;
+        valueModeChanged = true;
+      }
+    }
+    if (opts && opts.efficiencyPoolKey !== undefined) {
+      currentEffPoolKey = String(opts.efficiencyPoolKey || '');
+    }
+    if (opts && opts.efficiencyWindow !== undefined) {
+      currentEffWindow = opts.efficiencyWindow === '5h' ? '5h' : 'weekly';
+    }
     if (opts && typeof opts.buildModelSegments === 'function') {
       lastBuildSegmentsFn = opts.buildModelSegments;
     }
@@ -1318,8 +1423,11 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
     patchText(hmLessEl, t('chart.trend.hmLess'));
     patchText(hmMoreEl, t('chart.trend.hmMore'));
 
+    const effModeSig = useHeatmap
+      ? ''
+      : `:${currentValueMode}:${currentEffPoolKey}:${currentEffWindow}`;
     const sig =
-      `${locale}|${useHeatmap ? `hm:${currentHmMode}` : `line:${viewW}`}|` +
+      `${locale}|${useHeatmap ? `hm:${currentHmMode}` : `line:${viewW}${effModeSig}`}|` +
       slots
         .map((s) => {
           const mSig = Array.isArray(s?.modelSegments)
@@ -1331,7 +1439,8 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
                 .join(',')
             : '';
           const mergedCnt = Array.isArray(s?.mergedModels) ? s.mergedModels.length : 0;
-          return `${s?.startMs || ''}:${s?.label || ''}:${s?.fullLabel || ''}:${safeSlotTokens(s?.tokens)}:${safeSlotTokens(s?.inputTokens)}:${safeSlotTokens(s?.cacheReadTokens)}:${safeSlotTokens(s?.thinkingTokens)}:${safeSlotTokens(s?.responseTokens)}:${Number(s?.costUsd || 0)}:${Number(s?.calls || 0)}:${mergedCnt}:${mSig}`;
+          const qeSig = s?.quotaEfficiency ? JSON.stringify(s.quotaEfficiency) : '';
+          return `${s?.startMs || ''}:${s?.label || ''}:${s?.fullLabel || ''}:${safeSlotTokens(s?.tokens)}:${safeSlotTokens(s?.inputTokens)}:${safeSlotTokens(s?.cacheReadTokens)}:${safeSlotTokens(s?.thinkingTokens)}:${safeSlotTokens(s?.responseTokens)}:${Number(s?.costUsd || 0)}:${Number(s?.calls || 0)}:${mergedCnt}:${mSig}:${qeSig}`;
         })
         .join('|');
 
@@ -1621,27 +1730,69 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
     // --- <= 90 天（或整点/分钟级）：渲染平滑面积曲线图（1:1 贴边对齐 + 连续插值形变过渡） ---
     currentCellEls = [];
     const { leftX, rightX, spanX } = resolvePlotBounds(viewW);
-    const denom = Math.max(1, maxTokens);
     const isSingle = slots.length === 1;
+    const isRatioMode = currentValueMode !== 'tokens';
+    const rawMetricVals = slots.map((s) =>
+      resolveSlotMetricValue(s, currentValueMode, currentEffPoolKey, currentEffWindow)
+    );
+    let maxPlotVal = 0;
+    let peakPlotIdx = 0;
+    const validIndices = [];
+    for (let i = 0; i < rawMetricVals.length; i++) {
+      const v = rawMetricVals[i];
+      if (v !== null && v > 0) {
+        validIndices.push(i);
+        if (v >= maxPlotVal) {
+          maxPlotVal = v;
+          peakPlotIdx = i;
+        }
+      }
+    }
+    const denom = Math.max(1e-6, maxPlotVal);
+    const resolvedVals = rawMetricVals.map((v, idx) => {
+      if (!isRatioMode) return v || 0;
+      if (v !== null && v > 0) return v;
+      if (validIndices.length === 0) return 0;
+      let leftIdx = -1;
+      let rightIdx = -1;
+      for (let k = 0; k < validIndices.length; k++) {
+        const vi = validIndices[k];
+        if (vi < idx) leftIdx = vi;
+        else if (vi > idx && rightIdx < 0) rightIdx = vi;
+      }
+      if (leftIdx >= 0 && rightIdx >= 0) {
+        const lv = rawMetricVals[leftIdx];
+        const rv = rawMetricVals[rightIdx];
+        const ratio = (idx - leftIdx) / Math.max(1, rightIdx - leftIdx);
+        return lv + (rv - lv) * ratio;
+      }
+      return leftIdx >= 0 ? rawMetricVals[leftIdx] : rawMetricVals[rightIdx];
+    });
     const pts = slots.map((s, idx) => {
-      const tok = safeSlotTokens(s?.tokens);
+      const val = resolvedVals[idx] || 0;
       const x = isSingle
         ? (leftX + rightX) / 2
         : leftX + (idx / Math.max(1, slots.length - 1)) * spanX;
-      const ratio = maxTokens > 0 ? tok / denom : 0;
+      const ratio = maxPlotVal > 0 ? val / denom : 0;
       const y = BOTTOM_Y - ratio * SPAN_Y;
-      return { x, y, tokens: tok };
+      return { x, y, tokens: safeSlotTokens(s?.tokens), value: val };
     });
     currentPts = pts;
 
     const nextSegs = pointsToNormalizedCubicSegs(pts, BOTTOM_Y);
+    const hasPartialRatioSpan =
+      isRatioMode &&
+      validIndices.length > 0 &&
+      (validIndices[0] > 0 || validIndices[validIndices.length - 1] < slots.length - 1);
+    const hasPointLabels = isRatioMode && validIndices.length > 0 && maxPlotVal > 0;
+    showPointLabels = hasPointLabels;
 
     if (sig !== lastRenderSig) {
       lastRenderSig = sig;
       let lineD;
       let areaD;
       if (isSingle) {
-        if (maxTokens > 0) {
+        if (maxPlotVal > 0) {
           lineD = buildSmoothSplinePath([
             { x: leftX, y: BOTTOM_Y },
             pts[0],
@@ -1652,6 +1803,20 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
           lineD = `M ${leftX.toFixed(1)} ${yStr} L ${rightX.toFixed(1)} ${yStr}`;
         }
         areaD = `${lineD} L ${rightX.toFixed(1)} ${BOTTOM_Y} L ${leftX.toFixed(1)} ${BOTTOM_Y} Z`;
+      } else if (isRatioMode && validIndices.length > 0) {
+        const firstValid = validIndices[0];
+        const lastValid = validIndices[validIndices.length - 1];
+        if (firstValid === lastValid) {
+          const p = pts[firstValid];
+          const xL = Math.max(leftX, p.x - 10);
+          const xR = Math.min(rightX, p.x + 10);
+          lineD = `M ${xL.toFixed(1)} ${p.y.toFixed(1)} L ${xR.toFixed(1)} ${p.y.toFixed(1)}`;
+          areaD = `${lineD} L ${xR.toFixed(1)} ${BOTTOM_Y} L ${xL.toFixed(1)} ${BOTTOM_Y} Z`;
+        } else {
+          const spanPts = pts.slice(firstValid, lastValid + 1);
+          lineD = buildSmoothSplinePath(spanPts);
+          areaD = `${lineD} L ${spanPts[spanPts.length - 1].x.toFixed(1)} ${BOTTOM_Y} L ${spanPts[0].x.toFixed(1)} ${BOTTOM_Y} Z`;
+        }
       } else {
         lineD = buildSmoothSplinePath(pts);
         areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${BOTTOM_Y} L ${pts[0].x.toFixed(1)} ${BOTTOM_Y} Z`;
@@ -1666,8 +1831,93 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
         areaPath,
         finalLineD: lineD,
         finalAreaD: areaD,
-        skipMorph: modeChanged,
+        skipMorph: modeChanged || valueModeChanged || hasPartialRatioSpan,
       });
+
+      let dotCount = 0;
+      let labelCount = 0;
+      if (isRatioMode && validIndices.length > 0) {
+        patchAttr(nodeDotsGroup, 'hidden', false);
+        patchAttr(pointLabelsGroup, 'hidden', !hasPointLabels);
+
+        const labelIndices = [];
+        if (hasPointLabels) {
+          if (validIndices.length <= 18) {
+            for (let k = 0; k < validIndices.length; k++) labelIndices.push(validIndices[k]);
+          } else {
+            const picked = new Set([peakPlotIdx, validIndices[validIndices.length - 1]]);
+            let lastX = -Infinity;
+            for (let k = 0; k < validIndices.length; k++) {
+              const vIdx = validIndices[k];
+              const x = pts[vIdx]?.x ?? 0;
+              if (picked.has(vIdx) || x - lastX >= 34) {
+                picked.add(vIdx);
+                lastX = x;
+              }
+            }
+            for (let k = 0; k < validIndices.length; k++) {
+              if (picked.has(validIndices[k])) labelIndices.push(validIndices[k]);
+            }
+          }
+        }
+        const labelSet = new Set(labelIndices);
+
+        for (let k = 0; k < validIndices.length; k++) {
+          const vIdx = validIndices[k];
+          const pt = pts[vIdx];
+          if (!pt) continue;
+          let dotEl = nodeDotPool[dotCount];
+          if (!dotEl) {
+            dotEl = document.createElementNS(SVG_NS, 'circle');
+            dotEl.setAttribute('class', 'trend-node-dot');
+            dotEl.setAttribute('r', '2.5');
+            nodeDotPool.push(dotEl);
+          }
+          patchAttr(dotEl, 'cx', pt.x.toFixed(1));
+          patchAttr(dotEl, 'cy', pt.y.toFixed(1));
+          if (nodeDotsGroup.children[dotCount] !== dotEl) {
+            nodeDotsGroup.insertBefore(dotEl, nodeDotsGroup.children[dotCount] || null);
+          }
+          dotCount += 1;
+
+          if (labelSet.has(vIdx)) {
+            const val = rawMetricVals[vIdx];
+            const labelStr =
+              currentValueMode === 'usdPerPct'
+                ? formatUsd(val, { precise: val < 1 })
+                : formatTokensPrecise(val);
+            let lblEl = pointLabelPool[labelCount];
+            if (!lblEl) {
+              lblEl = document.createElementNS(SVG_NS, 'text');
+              lblEl.setAttribute('class', 'trend-point-label text-mono');
+              pointLabelPool.push(lblEl);
+            }
+            const anchor =
+              pt.x < leftX + 26 ? 'start' : pt.x > rightX - 26 ? 'end' : 'middle';
+            const placeBelow = pt.y < TOP_Y - 4;
+            const labelY = placeBelow
+              ? Math.min(BOTTOM_Y - 4, pt.y + 13)
+              : Math.max(12, pt.y - 7);
+            patchAttr(lblEl, 'x', pt.x.toFixed(1));
+            patchAttr(lblEl, 'y', labelY.toFixed(1));
+            patchAttr(lblEl, 'text-anchor', anchor);
+            patchText(lblEl, labelStr);
+            if (pointLabelsGroup.children[labelCount] !== lblEl) {
+              pointLabelsGroup.insertBefore(lblEl, pointLabelsGroup.children[labelCount] || null);
+            }
+            labelCount += 1;
+          }
+        }
+      } else {
+        patchAttr(nodeDotsGroup, 'hidden', true);
+        patchAttr(pointLabelsGroup, 'hidden', true);
+      }
+      while (nodeDotsGroup.children.length > dotCount) {
+        nodeDotsGroup.removeChild(nodeDotsGroup.lastChild);
+      }
+      while (pointLabelsGroup.children.length > labelCount) {
+        pointLabelsGroup.removeChild(pointLabelsGroup.lastChild);
+      }
 
       // 就地增量补丁垂直参考网格线及底部 X 轴标签，保持文字常驻不重排不闪烁
       const tickIndices = computeTickIndices(slots);
@@ -1736,15 +1986,21 @@ export function createTrendAreaChart({ onSelectSlot = null } = {}) {
       }
     }
 
-    if (maxTokens > 0) {
-      const peakPt = pts[peakIdx] || { x: viewW / 2, y: BOTTOM_Y };
-      const peakSlot = slots[peakIdx];
+    if (maxPlotVal > 0 && !showPointLabels) {
+      const peakPt = pts[peakPlotIdx] || { x: viewW / 2, y: BOTTOM_Y };
+      const peakSlot = slots[peakPlotIdx];
+      const formattedPeak =
+        currentValueMode === 'usdPerPct'
+          ? `${formatUsd(maxPlotVal, { precise: maxPlotVal < 1 })}/1%`
+          : currentValueMode === 'tokensPerPct'
+            ? `${formatTokensPrecise(maxPlotVal)}/1%`
+            : formatTokensPrecise(maxPlotVal);
       const peakText = peakSlot?.label
         ? t('chart.trend.peakPill', {
             label: peakSlot.label,
-            tokens: formatTokensPrecise(maxTokens),
+            tokens: formattedPeak,
           })
-        : formatTokensPrecise(maxTokens);
+        : formattedPeak;
       patchText(peakPill, peakText);
       const pctLeft = Math.max(12, Math.min(88, (peakPt.x / viewW) * 100));
       patchStyleVar(peakPill, '--peak-x', `${pctLeft.toFixed(1)}%`);

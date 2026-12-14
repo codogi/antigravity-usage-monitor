@@ -5,11 +5,13 @@ import {
   formatCompactCapsuleCost,
   formatCompactCapsuleTtft,
   formatCompactTokens,
+  formatCompactWeeklyCountdown,
   formatPctNumber,
   hasAnyAvailableQuotaPool,
   hasArgonWeeklyQuotaPool,
   hasClaudeQuotaPool,
   resolveCapsuleQuotaSlotPct,
+  resolveWeeklyResetIsoTime,
 } from '../../shared/telemetry-display-rules.mjs';
 import {
   SGR_BG_PILL_BLUE,
@@ -449,6 +451,20 @@ function cliRenderSingleSlot(
     return `${valid ? SGR_FG_NORMAL : SGR_FG_MUTED}${textVal}${SGR_RESET}`;
   }
 
+  if (metricKey === 'weekly_reset') {
+    const resetIso = hasTelemetry ? resolveWeeklyResetIsoTime(slotCtx.quotas) : null;
+    const countdown = formatCompactWeeklyCountdown(resetIso, Date.now(), { compact: isCompactSlot });
+    const textVal = isCompactSlot ? countdown.text : `${copy.wk} ${countdown.text}`;
+    if (!useColor) return textVal;
+    const color =
+      countdown.remainingMs == null
+        ? SGR_FG_MUTED
+        : countdown.isImminent
+          ? SGR_FG_GOOD
+          : SGR_FG_NORMAL;
+    return `${color}${textVal}${SGR_RESET}`;
+  }
+
   const quotaPct = hasTelemetry ? cliResolveQuotaPct(slotCtx.quotas, metricKey) : null;
   const prefix = cliResolveQuotaSlotPrefix(metricKey, locale, hasTelemetry ? slotCtx.quotas : null);
   const stage =
@@ -507,6 +523,7 @@ const CLI_STATUS_SLOT_KEEP_PRIORITY = Object.freeze({
   gemini_weekly: 35,
   argon_weekly: 33,
   claude_weekly: 30,
+  weekly_reset: 28,
 });
 
 function cliStatusHasRenderableValue(metricKey, slotCtx) {

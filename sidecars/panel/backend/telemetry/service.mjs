@@ -98,6 +98,7 @@ import { loadSettings } from '../settings/store.mjs';
 import { localSummaryMemo, readLocalSummarySnapshot } from '../storage/sqlite/native-summary.mjs';
 import { parseIsoMs } from '../metrics/measurement.mjs';
 import {
+  createAccountQuotaEfficiencyProvider,
   flushAccountQuotaHistoryNow,
   getAccountLatestQuotaSnapshots,
   recordAccountQuotaSnapshot,
@@ -544,6 +545,9 @@ export async function buildTelemetryPayloadInternal(
 
   const isCustomWeeklyMode =
     settings.weeklyLimitMode === 'custom_tokens' || settings.weeklyLimitMode === 'custom_cost';
+  const quotaEfficiencyProvider = accountScope
+    ? createAccountQuotaEfficiencyProvider(accountScope)
+    : null;
 
   // 5. 多时间窗口聚合（预设窗口 + 当前选定窗口 + 趋势 + 月序列 + 来源与模型拆解 + 各配额池独立周期统计）
   const {
@@ -555,6 +559,7 @@ export async function buildTelemetryPayloadInternal(
     finalizedSelectedAccount,
     finalizedPresets,
     trendSeries,
+    quotaEfficiency,
     sourcesBreakdown,
     currentYear,
     monthlySeries,
@@ -576,6 +581,7 @@ export async function buildTelemetryPayloadInternal(
     quotaPoolsMap,
     modelInputs,
     endpoint,
+    quotaEfficiencyProvider,
   });
 
   for (const [pk, poolObj] of quotaPoolsMap.entries()) {
@@ -891,6 +897,7 @@ export async function buildTelemetryPayloadInternal(
       account: finalizedSelectedAccount,
       presets: finalizedPresets,
       trendSeries,
+      ...(quotaEfficiency ? { quotaEfficiency } : {}),
       sourcesBreakdown,
       topConversations: enrichTopConversationTitles(topConversations, conversations),
       topWorkspaces: enrichTopWorkspaces(topWorkspaces, conversations),
@@ -966,6 +973,7 @@ export async function buildTelemetryPayloadInternal(
         quotaPoolsMap,
         modelInputs,
         endpoint,
+        quotaEfficiencyProvider,
       },
     });
 

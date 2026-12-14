@@ -121,7 +121,8 @@ export function createOverlayPanels({ capsuleBtn, multiBtn, topbarUpdateBtn, car
       slotKey === 'gemini_weekly' ||
       slotKey === 'argon_weekly' ||
       slotKey === 'claude_5h' ||
-      slotKey === 'claude_weekly'
+      slotKey === 'claude_weekly' ||
+      slotKey === 'weekly_reset'
     ) {
       return 'quota';
     }

@@ -72,7 +72,13 @@ export function aggregateMultiWindowUsage({
   quotaPoolsMap = null,
   modelInputs = null,
   endpoint = null,
+  quotaEfficiencyProvider = null,
 }) {
+  const quotaHistSnap =
+    typeof quotaEfficiencyProvider?.getQuotaHistory === 'function'
+      ? quotaEfficiencyProvider.getQuotaHistory()
+      : null;
+  const quotaHistoryRevision = Number(quotaHistSnap?.revision || 0);
   const isRemote = Boolean(endpoint && endpoint.isRemote);
   const endpointKey = isRemote ? String(endpoint.id || 'remote') : 'local';
   const rawFamilyIds =
@@ -198,6 +204,7 @@ export function aggregateMultiWindowUsage({
         : selectedWindow;
     const trend = planUsageTrend(effectivePrevWin, nowMs, previous.earliest, previous.latest);
     if (
+      (previous.quotaHistoryRevision || 0) === quotaHistoryRevision &&
       Boolean(effectivePrevWin.isFallbackWeek) ===
         Boolean(previous.effectiveSelectedWindow?.isFallbackWeek) &&
       trend.hourly === previous.trend.hourly &&
@@ -286,6 +293,19 @@ export function aggregateMultiWindowUsage({
     earliestSelectedStepMs,
     latestSelectedStepMs
   );
+  const quotaEfficiency =
+    typeof quotaEfficiencyProvider?.summarizeQuotaEfficiency === 'function'
+      ? quotaEfficiencyProvider.summarizeQuotaEfficiency({
+          historyEntry: quotaHistSnap?.historyEntry || null,
+          steps: selectedWindowSteps,
+          trendSeries,
+          startMs: effectiveSelectedWindow.startMs,
+          endMs: effectiveSelectedWindow.endMs,
+          rangeKey: selectedWindow.key,
+          poolFilter: effectiveCyclePool,
+          nowMs,
+        })
+      : null;
 
   const finalizedPresets = {};
   for (const k of presetKeys) {
@@ -436,6 +456,7 @@ export function aggregateMultiWindowUsage({
     finalizedSelectedAccount,
     finalizedPresets,
     trendSeries,
+    quotaEfficiency,
     sourcesBreakdown,
     currentYear,
     monthlySeries: finalizedMonthlySeries,
@@ -458,6 +479,7 @@ export function aggregateMultiWindowUsage({
       effectiveSelectedWindow,
       earliestActiveCyclePoolStartMs,
       trend,
+      quotaHistoryRevision,
       result,
       earliest: earliestSelectedStepMs,
       latest: latestSelectedStepMs,
@@ -642,6 +664,7 @@ export function aggregateMultiWindowUsage({
             if (tMs > latestSelectedStepMs && tMs <= MAX_TREND_TIMESTAMP_MS) latestSelectedStepMs = tMs;
             selectedWindowSteps.push({
               tMs,
+              qMs,
               tokens: stepTotalTokens,
               inputTokens: inTok,
               cacheReadTokens: cacheTok,
@@ -652,6 +675,7 @@ export function aggregateMultiWindowUsage({
               unpricedCalls: unpriced,
               mInfo,
               responseModel: st.responseModel || '',
+              poolKey: includeInQuotaPools ? stepPool.poolKey : null,
             });
           }
 

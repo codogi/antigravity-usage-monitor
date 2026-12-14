@@ -883,10 +883,18 @@ export function isEquivalentTelemetry(prev, next) {
       pTrend[i]?.stepMinutes !== nTrend[i]?.stepMinutes ||
       pTrend[i]?.label !== nTrend[i]?.label ||
       pTrend[i]?.fullLabel !== nTrend[i]?.fullLabel ||
+      JSON.stringify(pTrend[i]?.quotaEfficiency || null) !==
+        JSON.stringify(nTrend[i]?.quotaEfficiency || null) ||
       !areModelSlicesEqual(pTrend[i]?.models, nTrend[i]?.models)
     ) {
       return false;
     }
+  }
+  if (
+    JSON.stringify(prev.consumption?.quotaEfficiency || null) !==
+    JSON.stringify(next.consumption?.quotaEfficiency || null)
+  ) {
+    return false;
   }
   if (prev.consumption?.monthlyYear !== next.consumption?.monthlyYear) return false;
 
@@ -1173,6 +1181,9 @@ export function applyCachedConsumptionSlice(baseTelemetry, cachedEntry, targetRe
       session: session ?? prevCons.session,
       account: cachedEntry.account ?? prevCons.account,
       trendSeries: cachedEntry.trendSeries,
+      ...(cachedEntry.quotaEfficiency !== undefined
+        ? { quotaEfficiency: cachedEntry.quotaEfficiency }
+        : {}),
       sourcesBreakdown: cachedEntry.sourcesBreakdown,
       topConversations: Array.isArray(cachedEntry.topConversations)
         ? cachedEntry.topConversations

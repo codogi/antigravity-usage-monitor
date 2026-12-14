@@ -812,6 +812,37 @@ export function prefetchConsumptionPresets() {
   return task;
 }
 
+/**
+ * 轻量只读拉取指定会话的步骤快照（用于多任务并发平铺面板与展开历史任务明细），
+ * 走 `<5ms` 的 `scope=conversation` 通道，不修改全局 `selectedConversationId`。
+ *
+ * @param {string} cascadeId
+ * @returns {Promise<object|null>}
+ */
+export async function fetchTaskStepsSnapshot(cascadeId) {
+  const cleanId = String(cascadeId || '').trim();
+  if (!cleanId) return null;
+  const reqEpoch = endpointSwitchEpoch;
+  const params = new URLSearchParams();
+  params.set('conversationId', cleanId);
+  params.set('stepDetails', 'display');
+  params.set('scope', 'conversation');
+  try {
+    const payload = await queryTelemetry(
+      params,
+      `task-steps:${cleanId.toLowerCase()}`,
+      captureEndpointContext(() => reqEpoch === endpointSwitchEpoch)
+    );
+    if (!payload || typeof payload !== 'object' || reqEpoch !== endpointSwitchEpoch) {
+      return null;
+    }
+    return payload.activeConversation || null;
+  } catch (err) {
+    if (err?.name === 'AbortError') return null;
+    return null;
+  }
+}
+
 export function invalidateTelemetryPoll() { inFlightTelemetryPoll = null; }
 export function clearConsumptionRangeCache() {
   latestConsumptionReqSeq += 1;

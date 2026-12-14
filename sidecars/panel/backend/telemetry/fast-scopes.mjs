@@ -247,6 +247,7 @@ export function tryBuildFastConsumptionPayload(filterOpts = {}) {
       session: agg.finalizedSelectedSession,
       account: agg.finalizedSelectedAccount,
       trendSeries: agg.trendSeries,
+      ...(agg.quotaEfficiency ? { quotaEfficiency: agg.quotaEfficiency } : {}),
       sourcesBreakdown: agg.sourcesBreakdown,
       topConversations: enrichTopConversationTitles(
         agg.topConversations,

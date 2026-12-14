@@ -32,11 +32,13 @@ import {
   evaluatePromptCacheStatus,
   formatCompactCapsuleCost,
   formatCompactCapsuleTtft,
+  formatCompactWeeklyCountdown,
   formatPromptCacheCountdown,
   hasAnyAvailableQuotaPool,
   hasArgonWeeklyQuotaPool,
   hasClaudeQuotaPool,
   resolveCapsuleQuotaSlotPct,
+  resolveWeeklyResetIsoTime,
   stripMetricUnitText,
 } from '../../shared/telemetry-display-rules.mjs';
 
@@ -881,6 +883,32 @@ export function resolveCapsuleMetricPresentation(
       icon: isCompact ? '' : 'calendar',
       text: valid ? formatTokens(Number(tokVal)) : '--',
       toneClass: '',
+      customHex: '',
+      running: false,
+      warn: false,
+      danger: false,
+    };
+  }
+
+  if (metricKey === 'weekly_reset') {
+    const extraSegCls = isCompact ? ' is-slot-compact' : '';
+    const resetIso = slotCtx.hasTelemetry ? resolveWeeklyResetIsoTime(slotCtx.quotas) : null;
+    const countdown = formatCompactWeeklyCountdown(resetIso, Date.now(), { compact: isCompact });
+    return {
+      hidden: false,
+      metric: 'weekly_reset',
+      segClass: `wm-cap-slot wm-seg-weekly-reset${extraSegCls}`,
+      textClass: 'wm-slot-text wm-weekly-reset-text',
+      showRing: false,
+      showBar: false,
+      barPct: 0,
+      hideText: false,
+      isCompact,
+      graphic: 'text',
+      dashOffset: ringCircumference,
+      icon: isCompact ? '' : 'clock',
+      text: countdown.text,
+      toneClass: countdown.isImminent ? 'tone-good' : '',
       customHex: '',
       running: false,
       warn: false,

@@ -325,6 +325,7 @@ export function createAccountQuotaHistoryTracker({
   let lastPersistMs = 0;
   let dirty = false;
   let snapshotTouched = false;
+  let historyRevision = 1;
 
   function ensureAccountEntry(email, nowMs) {
     let acc = accountsMap.get(email);
@@ -384,12 +385,13 @@ export function createAccountQuotaHistoryTracker({
             }
           }
           const latestSnapshot = aqhNormalizePersistedSnapshot(accVal.latestSnapshot);
-          if (poolsMap.size > 0 || latestSnapshot) {
+            if (poolsMap.size > 0 || latestSnapshot) {
             accountsMap.set(email, {
               updatedAtMs: Number(accVal.updatedAtMs) || Date.now(),
               pools: poolsMap,
               latestSnapshot,
             });
+            historyRevision += 1;
           }
         }
       }
@@ -566,6 +568,7 @@ export function createAccountQuotaHistoryTracker({
     acc.latestSnapshot = nextSnapshot;
 
     if (anyChanged) {
+      historyRevision += 1;
       dirty = true;
       persistIfNeeded(tsMs, false);
     }
@@ -576,6 +579,7 @@ export function createAccountQuotaHistoryTracker({
     if (!email) return;
     hydrate();
     if (accountsMap.delete(email)) {
+      historyRevision += 1;
       dirty = true;
       persistIfNeeded(nowMs, true);
     }
@@ -628,6 +632,25 @@ export function createAccountQuotaHistoryTracker({
     return out;
   }
 
+  function getAccountEntry(rawEmail) {
+    hydrate();
+    const email = aqhNormEmail(rawEmail);
+    if (!email) return null;
+    const acc = accountsMap.get(email);
+    if (!acc) return null;
+    const poolsObj = {};
+    for (const [pk, pVal] of acc.pools.entries()) {
+      if (!pVal.points.length) continue;
+      poolsObj[pk] = {
+        label: pVal.label,
+        ...(pVal.reset5hMs > 0 ? { reset5hMs: pVal.reset5hMs } : {}),
+        ...(pVal.resetWeeklyMs > 0 ? { resetWeeklyMs: pVal.resetWeeklyMs } : {}),
+        points: pVal.points,
+      };
+    }
+    return Object.keys(poolsObj).length > 0 ? { pools: poolsObj } : null;
+  }
+
   function reset() {
     accountsMap.clear();
     latestHostEmail = '';
@@ -636,16 +659,426 @@ export function createAccountQuotaHistoryTracker({
     lastPersistMs = 0;
     dirty = false;
     snapshotTouched = false;
+    historyRevision += 1;
   }
 
   return {
     recordSnapshot,
     removeAccount,
     getHistoryPayload,
+    getAccountEntry,
+    getHistoryRevision: () => historyRevision,
     getLatestSnapshots,
     getLatestHostEmail: () => latestHostEmail,
     flush: (nowMs = Date.now()) => persistIfNeeded(nowMs, true),
     reset,
+  };
+}
+
+const AQH_EFF_MIN_CONSUMED_PCT = 0.2;
+const AQH_EFF_RESET_JUMP_PCT = 3.5;
+const AQH_EFF_MAX_INTERP_GAP_MS = 6 * 3600 * 1000;
+const AQH_EFF_SLOT_PROXIMITY_MS = 30 * 60 * 1000;
+
+function aqhIsResetJump(prevVal, curVal, winCol) {
+  const delta = curVal - prevVal;
+  if (delta >= AQH_EFF_RESET_JUMP_PCT) return true;
+  if (curVal >= 99.9 && prevVal <= 98.0 && delta >= 1.9) return true;
+  if (winCol === 2 && delta >= 2.0 && curVal >= 99.5) return true;
+  return false;
+}
+
+/**
+ * Computes net consumed quota percentage within `[startMs, endMs]` from a chronological
+ * `[[tsMs, r5h, rWk], ...]` point series, segmenting cleanly across cycle resets and
+ * ignoring minor same-cycle lease bounces.
+ */
+export function aqhComputeConsumedPctInRange(
+  points,
+  winCol,
+  startMs,
+  endMs,
+  { requireLocalCoverage = false } = {}
+) {
+  const empty = { consumedPct: 0, startTs: 0, endTs: 0, sampleCount: 0, resetCount: 0 };
+  if (!Array.isArray(points) || points.length === 0) return empty;
+  const valid = [];
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i];
+    const ts = Number(pt?.[0]) || 0;
+    const val = aqhClampPct(pt?.[winCol]);
+    if (ts > 0 && val !== null) valid.push({ ts, val });
+  }
+  if (valid.length < 2) return empty;
+
+  const effStart = Number(startMs) > 0 ? Number(startMs) : valid[0].ts;
+  const effEnd = Number(endMs) > 0 && Number.isFinite(Number(endMs)) ? Number(endMs) : valid[valid.length - 1].ts;
+  if (effEnd <= effStart) return empty;
+
+  let lastBefore = null;
+  const inRange = [];
+  let firstAfter = null;
+  let hasNearSample = false;
+
+  for (let i = 0; i < valid.length; i++) {
+    const p = valid[i];
+    if (p.ts >= effStart - AQH_EFF_SLOT_PROXIMITY_MS && p.ts <= effEnd + AQH_EFF_SLOT_PROXIMITY_MS) {
+      hasNearSample = true;
+    }
+    if (p.ts <= effStart) {
+      lastBefore = p;
+    } else if (p.ts < effEnd) {
+      inRange.push(p);
+    } else {
+      firstAfter = p;
+      break;
+    }
+  }
+
+  if (requireLocalCoverage && !hasNearSample) {
+    const canBridgeFlatOrClose =
+      lastBefore &&
+      firstAfter &&
+      firstAfter.ts - lastBefore.ts <= AQH_EFF_MAX_INTERP_GAP_MS &&
+      !aqhIsResetJump(lastBefore.val, firstAfter.val, winCol);
+    if (!canBridgeFlatOrClose) return empty;
+  }
+
+  const series = [];
+  if (lastBefore) {
+    const nextAfter = inRange[0] || firstAfter;
+    if (lastBefore.ts === effStart) {
+      series.push({ ts: effStart, val: lastBefore.val });
+    } else if (
+      nextAfter &&
+      nextAfter.ts - lastBefore.ts <= AQH_EFF_MAX_INTERP_GAP_MS &&
+      !aqhIsResetJump(lastBefore.val, nextAfter.val, winCol)
+    ) {
+      if (nextAfter.val > lastBefore.val) {
+        series.push({ ts: effStart, val: lastBefore.val });
+      } else {
+        const ratio = (effStart - lastBefore.ts) / Math.max(1, nextAfter.ts - lastBefore.ts);
+        const interp = lastBefore.val + (nextAfter.val - lastBefore.val) * ratio;
+        series.push({ ts: effStart, val: Math.round(interp * 100) / 100 });
+      }
+    } else if (inRange.length > 0) {
+      series.push(inRange[0]);
+    } else {
+      return empty;
+    }
+  } else if (inRange.length >= 2 || (inRange.length === 1 && firstAfter)) {
+    series.push(inRange[0]);
+  } else {
+    return empty;
+  }
+
+  for (let i = 0; i < inRange.length; i++) {
+    const p = inRange[i];
+    if (p.ts > series[series.length - 1].ts) {
+      series.push(p);
+    }
+  }
+
+  if (firstAfter && series.length > 0) {
+    const prevEnd = series[series.length - 1];
+    if (firstAfter.ts === effEnd) {
+      if (firstAfter.ts > prevEnd.ts) series.push({ ts: effEnd, val: firstAfter.val });
+    } else if (
+      firstAfter.ts - prevEnd.ts <= AQH_EFF_MAX_INTERP_GAP_MS &&
+      !aqhIsResetJump(prevEnd.val, firstAfter.val, winCol) &&
+      firstAfter.val <= prevEnd.val
+    ) {
+      const ratio = (effEnd - prevEnd.ts) / Math.max(1, firstAfter.ts - prevEnd.ts);
+      const interp = prevEnd.val + (firstAfter.val - prevEnd.val) * ratio;
+      series.push({ ts: effEnd, val: Math.round(interp * 100) / 100 });
+    }
+  }
+
+  if (series.length < 2) {
+    return { consumedPct: 0, startTs: 0, endTs: 0, sampleCount: series.length, resetCount: 0 };
+  }
+
+  let segAnchor = series[0].val;
+  let segLast = series[0].val;
+  let consumed = 0;
+  let resetCount = 0;
+
+  for (let i = 1; i < series.length; i++) {
+    const prev = series[i - 1].val;
+    const cur = series[i].val;
+    if (aqhIsResetJump(prev, cur, winCol)) {
+      consumed += Math.max(0, segAnchor - segLast);
+      segAnchor = cur;
+      segLast = cur;
+      resetCount += 1;
+    } else {
+      if (cur > segAnchor && segLast === segAnchor) {
+        segAnchor = cur;
+      }
+      segLast = cur;
+    }
+  }
+  consumed += Math.max(0, segAnchor - segLast);
+
+  return {
+    consumedPct: +consumed.toFixed(3),
+    startTs: series[0].ts,
+    endTs: series[series.length - 1].ts,
+    sampleCount: series.length,
+    resetCount,
+  };
+}
+
+function aqhMatchStepsInWindow(poolSteps, startTs, endTs) {
+  let tokens = 0;
+  let costUsd = 0;
+  let calls = 0;
+  let cacheRead = 0;
+  let prompt = 0;
+  for (let i = 0; i < poolSteps.length; i++) {
+    const st = poolSteps[i];
+    const ts = st.qMs > 0 ? st.qMs : st.tMs;
+    if (ts < startTs || ts > endTs) continue;
+    tokens += st.tokens;
+    costUsd += st.costUsd;
+    calls += 1;
+    cacheRead += st.cacheReadTokens || 0;
+    prompt += (st.inputTokens || 0) + (st.cacheReadTokens || 0);
+  }
+  return { tokens, costUsd, calls, cacheRead, prompt };
+}
+
+function aqhBuildWindowEfficiency(poolSteps, points, winCol, startMs, endMs, totalCostUsd, totalTokens, minConsumedPct) {
+  if (!Array.isArray(points) || points.length < 2) return null;
+  const res = aqhComputeConsumedPctInRange(points, winCol, startMs, endMs);
+  if (res.sampleCount < 2) return null;
+
+  const matched = aqhMatchStepsInWindow(poolSteps, res.startTs, res.endTs);
+  const matchedTokens = matched.tokens;
+  const matchedCostUsd = matched.costUsd;
+  const matchedCalls = matched.calls;
+  const matchedCacheRead = matched.cacheRead;
+  const matchedPrompt = matched.prompt;
+
+  const hasEnough =
+    res.consumedPct >= minConsumedPct &&
+    matchedCalls > 0 &&
+    (matchedCostUsd > 0 || matchedTokens > 0);
+  const usdPerPct =
+    hasEnough && matchedCostUsd > 0 ? +(matchedCostUsd / res.consumedPct).toFixed(4) : null;
+  const tokensPerPct =
+    hasEnough && matchedTokens > 0 ? Math.round(matchedTokens / res.consumedPct) : null;
+  const coverageRatio =
+    totalCostUsd > 0
+      ? Math.min(1, +(matchedCostUsd / totalCostUsd).toFixed(3))
+      : totalTokens > 0
+        ? Math.min(1, +(matchedTokens / totalTokens).toFixed(3))
+        : 0;
+
+  return {
+    consumedPct: +res.consumedPct.toFixed(1),
+    usdPerPct,
+    tokensPerPct,
+    eqFullUsd: usdPerPct !== null ? +(usdPerPct * 100).toFixed(1) : null,
+    eqFullTokens: tokensPerPct !== null ? Math.round(tokensPerPct * 100) : null,
+    matchedCostUsd: +matchedCostUsd.toFixed(4),
+    matchedTokens,
+    matchedCalls,
+    cacheHitPct:
+      matchedPrompt > 0 ? +((matchedCacheRead / matchedPrompt) * 100).toFixed(1) : null,
+    coverageRatio,
+    startTs: res.startTs,
+    endTs: res.endTs,
+    resetCount: res.resetCount,
+  };
+}
+
+function aqhHasValidWinEff(win) {
+  return Boolean(win && (win.usdPerPct !== null || win.tokensPerPct !== null));
+}
+
+/**
+ * Aligns selected-window LLM steps and `trendSeries` slots against persisted
+ * per-account quota trajectories to derive empirical `USD / 1%` and `Tokens / 1%` metrics.
+ */
+export function summarizeAccountQuotaEfficiency({
+  historyEntry = null,
+  steps = [],
+  trendSeries = [],
+  startMs = 0,
+  endMs = Date.now(),
+  rangeKey = 'all',
+  poolFilter = 'all',
+  nowMs = Date.now(),
+  minConsumedPct = AQH_EFF_MIN_CONSUMED_PCT,
+} = {}) {
+  const effEndMs =
+    Number(endMs) > 0 && Number.isFinite(Number(endMs)) ? Number(endMs) : nowMs;
+  const effStartMs = Number(startMs) > 0 ? Number(startMs) : 0;
+  const histPools = historyEntry?.pools && typeof historyEntry.pools === 'object'
+    ? historyEntry.pools
+    : {};
+
+  const stepsByPool = new Map();
+  for (let i = 0; i < steps.length; i++) {
+    const st = steps[i];
+    const pk = st?.poolKey;
+    if (!pk) continue;
+    if (poolFilter && poolFilter !== 'all' && pk !== poolFilter) continue;
+    let list = stepsByPool.get(pk);
+    if (!list) {
+      list = [];
+      stepsByPool.set(pk, list);
+    }
+    list.push(st);
+  }
+
+  const candidatePools = new Set([
+    ...Object.keys(histPools),
+    ...stepsByPool.keys(),
+  ]);
+  const poolSummaries = [];
+
+  for (const pk of candidatePools) {
+    if (poolFilter && poolFilter !== 'all' && pk !== poolFilter) continue;
+    const histPool = histPools[pk] || null;
+    const poolSteps = stepsByPool.get(pk) || [];
+    let totalTokens = 0;
+    let totalCostUsd = 0;
+    const totalCalls = poolSteps.length;
+    for (let i = 0; i < poolSteps.length; i++) {
+      totalTokens += poolSteps[i].tokens;
+      totalCostUsd += poolSteps[i].costUsd;
+    }
+    const points = Array.isArray(histPool?.points) ? histPool.points : [];
+    const win5h = aqhBuildWindowEfficiency(
+      poolSteps,
+      points,
+      1,
+      effStartMs,
+      effEndMs,
+      totalCostUsd,
+      totalTokens,
+      minConsumedPct
+    );
+    const winWeekly = aqhBuildWindowEfficiency(
+      poolSteps,
+      points,
+      2,
+      effStartMs,
+      effEndMs,
+      totalCostUsd,
+      totalTokens,
+      minConsumedPct
+    );
+    if (totalCalls === 0 && !win5h && !winWeekly) continue;
+    poolSummaries.push({
+      poolKey: pk,
+      poolLabel: String(histPool?.label || pk),
+      totalTokens,
+      totalCostUsd: +totalCostUsd.toFixed(4),
+      totalCalls,
+      ...(win5h ? { win5h } : {}),
+      ...(winWeekly ? { winWeekly } : {}),
+    });
+  }
+
+  poolSummaries.sort((a, b) => {
+    const aValid = aqhHasValidWinEff(a.winWeekly) || aqhHasValidWinEff(a.win5h) ? 1 : 0;
+    const bValid = aqhHasValidWinEff(b.winWeekly) || aqhHasValidWinEff(b.win5h) ? 1 : 0;
+    if (aValid !== bValid) return bValid - aValid;
+    if (a.totalCostUsd !== b.totalCostUsd) return b.totalCostUsd - a.totalCostUsd;
+    if (a.totalTokens !== b.totalTokens) return b.totalTokens - a.totalTokens;
+    return (
+      (AQH_POOL_SORT_ORDER[a.poolKey] ?? 99) - (AQH_POOL_SORT_ORDER[b.poolKey] ?? 99) ||
+      a.poolKey.localeCompare(b.poolKey)
+    );
+  });
+
+  const primaryPool = poolSummaries[0] || null;
+  const spanMs = effEndMs > effStartMs && effStartMs > 0 ? effEndMs - effStartMs : 0;
+  const prefer5h =
+    rangeKey === '5h' ||
+    rangeKey === 'today' ||
+    (spanMs > 0 && spanMs <= 12 * 3600 * 1000);
+  let defaultWindow = prefer5h ? '5h' : 'weekly';
+  if (primaryPool) {
+    const has5h = aqhHasValidWinEff(primaryPool.win5h);
+    const hasWk = aqhHasValidWinEff(primaryPool.winWeekly);
+    if (prefer5h && !has5h && hasWk) defaultWindow = 'weekly';
+    else if (!prefer5h && !hasWk && has5h) defaultWindow = '5h';
+  }
+
+  if (Array.isArray(trendSeries) && trendSeries.length > 0) {
+    for (let i = 0; i < trendSeries.length; i++) {
+      const slot = trendSeries[i];
+      const rawPoolStats = slot?._poolStats;
+      if (rawPoolStats instanceof Map && rawPoolStats.size > 0) {
+        const slotPools = {};
+        for (const [pk, sp] of rawPoolStats.entries()) {
+          if (poolFilter && poolFilter !== 'all' && pk !== poolFilter) continue;
+          if (!sp || sp.calls <= 0 || (sp.costUsd <= 0 && sp.tokens <= 0)) continue;
+          const histPool = histPools[pk];
+          const points = Array.isArray(histPool?.points) ? histPool.points : [];
+          if (points.length < 2) continue;
+          const slotEffStart = effStartMs > 0 ? Math.max(slot.startMs, effStartMs) : slot.startMs;
+          const slotEffEnd = Math.min(slot.endMs, effEndMs);
+          if (!(slotEffEnd > slotEffStart)) continue;
+          const s5 = aqhComputeConsumedPctInRange(points, 1, slotEffStart, slotEffEnd, {
+            requireLocalCoverage: true,
+          });
+          const sw = aqhComputeConsumedPctInRange(points, 2, slotEffStart, slotEffEnd, {
+            requireLocalCoverage: true,
+          });
+          const poolSteps = stepsByPool.get(pk) || [];
+          const resolveSlotMatched = (winRes) => {
+            if (poolSteps.length > 0 && (winRes.startTs > slotEffStart || winRes.endTs < slotEffEnd)) {
+              const effA = Math.max(slotEffStart, winRes.startTs);
+              const effB = Math.min(slotEffEnd, winRes.endTs);
+              return aqhMatchStepsInWindow(poolSteps, effA, effB);
+            }
+            return { tokens: sp.tokens, costUsd: sp.costUsd, calls: sp.calls };
+          };
+          const buildSlotWin = (winRes) => {
+            if (winRes.sampleCount < 2) return null;
+            const m = resolveSlotMatched(winRes);
+            if (m.calls <= 0 || (m.costUsd <= 0 && m.tokens <= 0)) return null;
+            const hasEnough = winRes.consumedPct >= minConsumedPct;
+            return {
+              consumedPct: +winRes.consumedPct.toFixed(2),
+              matchedTokens: m.tokens,
+              matchedCostUsd: +m.costUsd.toFixed(4),
+              usdPerPct:
+                hasEnough && m.costUsd > 0 ? +(m.costUsd / winRes.consumedPct).toFixed(4) : null,
+              tokensPerPct:
+                hasEnough && m.tokens > 0 ? Math.round(m.tokens / winRes.consumedPct) : null,
+            };
+          };
+          const w5 = buildSlotWin(s5);
+          const ww = buildSlotWin(sw);
+          if (w5 || ww) {
+            slotPools[pk] = {
+              tokens: sp.tokens,
+              costUsd: +sp.costUsd.toFixed(4),
+              ...(w5 ? { win5h: w5 } : {}),
+              ...(ww ? { winWeekly: ww } : {}),
+            };
+          }
+        }
+        if (Object.keys(slotPools).length > 0) {
+          slot.quotaEfficiency = { pools: slotPools };
+        }
+      }
+      if (slot && '_poolStats' in slot) {
+        delete slot._poolStats;
+      }
+    }
+  }
+
+  return {
+    defaultPool: primaryPool?.poolKey || '',
+    defaultWindow,
+    pools: poolSummaries,
   };
 }
 
@@ -674,6 +1107,24 @@ export function removeAccountQuotaHistory(email, nowMs = Date.now()) {
 
 export function getAccountQuotaHistoryPayload(opts = {}) {
   return defaultAccountQuotaHistoryTracker.getHistoryPayload(opts);
+}
+
+export function getAccountQuotaHistoryEntry(email) {
+  return defaultAccountQuotaHistoryTracker.getAccountEntry(email);
+}
+
+export function getAccountQuotaHistoryRevision() {
+  return defaultAccountQuotaHistoryTracker.getHistoryRevision();
+}
+
+export function createAccountQuotaEfficiencyProvider(email) {
+  return {
+    getQuotaHistory: () => ({
+      revision: getAccountQuotaHistoryRevision(),
+      historyEntry: getAccountQuotaHistoryEntry(email),
+    }),
+    summarizeQuotaEfficiency: summarizeAccountQuotaEfficiency,
+  };
 }
 
 export function getAccountLatestQuotaSnapshots(opts = {}) {

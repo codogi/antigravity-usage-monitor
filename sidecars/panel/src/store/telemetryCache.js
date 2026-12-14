@@ -149,6 +149,7 @@ export function recordConsumptionSliceToCache(
     conversationId,
     account: cons.account,
     trendSeries: Array.isArray(cons.trendSeries) ? cons.trendSeries : [],
+    quotaEfficiency: cons.quotaEfficiency ?? null,
     sourcesBreakdown: Array.isArray(cons.sourcesBreakdown) ? cons.sourcesBreakdown : [],
     topConversations: Array.isArray(cons.topConversations) ? cons.topConversations : [],
     topWorkspaces: Array.isArray(cons.topWorkspaces) ? cons.topWorkspaces : [],

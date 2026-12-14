@@ -37,10 +37,8 @@ import {
 } from '../store/telemetryActions.js';
 import { telemetryStore } from '../store/telemetryState.js';
 import { getVisibleMonitorView, uiStore } from '../store/uiStore.js';
-import {
-  createTrendAreaChart,
-  HEATMAP_DAYS_THRESHOLD,
-} from '../components/charts/TrendAreaChart.js';
+import { createUsageTrendCard } from '../components/widgets/UsageTrendCard.js';
+import { createCumulativeQuotaCard } from '../components/widgets/CumulativeQuotaCard.js';
 import { CustomDateTimePicker } from '../components/ui/CustomDateTimePicker.js';
 import { CustomScrollbar } from '../components/ui/CustomScrollbar.js';
 import { CustomSelect } from '../components/ui/CustomSelect.js';
@@ -61,16 +59,6 @@ function getConsumptionTimeRangeOptions() {
     { value: '30d', label: t('cons.range30d') },
     { value: 'all', label: t('cons.rangeAll') },
     { value: 'custom', label: t('cons.rangeCustom') },
-  ];
-}
-
-/** 热力图顶栏支持的四档聚合视图选项 */
-function getHeatmapModeOptions() {
-  return [
-    { value: 'day', label: t('cons.hmModeDay') },
-    { value: 'week', label: t('cons.hmModeWeek') },
-    { value: 'month', label: t('cons.hmModeMonth') },
-    { value: 'all', label: t('cons.hmModeAll') },
   ];
 }
 
@@ -359,49 +347,25 @@ export const ConsumptionView = defineComponent({
       });
     }
 
-    // --- Section 2: 历史趋势 (交互式 SVG 平滑曲线图 / 7×W 四态热力格子图 + 悬停明细浮层 + 点击时段下钻) ---
-    let heatmapViewMode = 'day';
-    const trendTitleSpan = h('span', { text: t('cons.trendTitle') });
-    const trendRangeBadge = h('span', { className: 'cons-badge', text: t('cons.allTime') });
-    const trendGranularityHint = h('span', {
-      className: 'cons-trend-hint text-muted text-mono cons-hover-hint',
-      text: t('cons.trendPointsHintHourly', { points: 0 }),
+    // --- Section 2: 历史趋势 (交互式 SVG 平滑曲线图 / 7×W 四态热力格子图 + 配额单耗扩展 + 悬停明细浮层) ---
+    const cumulativeQuotaCard = createCumulativeQuotaCard({
+      initialRangeBadgeText: t('cons.allTime'),
+      onSelectionChange: (sel) => usageTrendCard.setEfficiencySelection(sel),
     });
-    const heatmapModeSwitch = SegmentedControl({
-      ariaLabel: t('cons.hmModeAria'),
-      modelValue: heatmapViewMode,
-      options: getHeatmapModeOptions(),
-      onUpdateModelValue: (nextMode) => {
-        if (!['day', 'week', 'month', 'all'].includes(nextMode)) return;
-        heatmapViewMode = nextMode;
-        heatmapModeSwitch.setValue(nextMode);
-        trendChart.setHeatmapMode(nextMode);
-      },
-    });
-    heatmapModeSwitch.el.classList.add('cons-hm-mode-switch');
-    patchAttr(heatmapModeSwitch.el, 'hidden', true);
-
-    const trendChart = createTrendAreaChart({
+    const usageTrendCard = createUsageTrendCard({
+      initialRangeBadgeText: t('cons.allTime'),
+      initialHintText: t('cons.trendPointsHintHourly', { points: 0 }),
+      includeHeatmapAll: true,
+      onSelectionChange: (sel) => cumulativeQuotaCard.setEfficiencySelection(sel),
       onSelectSlot: (slot) => {
         if (slot && Number(slot.startMs) > 0 && Number(slot.endMs) > Number(slot.startMs)) {
           drillDownToTimeRange(slot.startMs, slot.endMs);
         }
       },
     });
-
-    const trendPanel = h('section', { className: 'panel' }, [
-      h('div', { className: 'panel-header cons-trend-head' }, [
-        h('span', { className: 'panel-title' }, [
-          trendTitleSpan,
-          trendRangeBadge,
-        ]),
-        h('div', { className: 'cons-trend-head-right' }, [
-          trendGranularityHint,
-          heatmapModeSwitch.el,
-        ]),
-      ]),
-      trendChart.el,
-    ]);
+    const trendPanel = usageTrendCard.el;
+    const trendChart = usageTrendCard.trendChart;
+    const heatmapModeSwitch = usageTrendCard.heatmapModeSwitch;
 
     // --- Section 3: 统一排行卡片（分段切换「模型排行 | 项目排行 | 会话排行」，右侧联动对应排序切换） ---
     let readyRafId = 0;
@@ -439,6 +403,7 @@ export const ConsumptionView = defineComponent({
       [
         overviewPanel,
         trendPanel,
+        cumulativeQuotaCard.el,
         rankingPanel,
         sourcesPanel,
         monthlyPanel,
@@ -570,6 +535,7 @@ export const ConsumptionView = defineComponent({
         preset?.label || rangeInfo.label,
         acct,
         cons.trendSeries,
+        cons.quotaEfficiency,
         slice.modelBreakdown,
         selection.activeRankingTab,
         selection.modelsSortBy,
@@ -691,32 +657,6 @@ export const ConsumptionView = defineComponent({
             ? getConsumptionTimeRangeOptions().find((o) => o.value === slice.range)?.label ||
               t('cons.allTime')
             : preset?.label || rangeInfo.label || t('cons.allTime');
-      patchText(trendRangeBadge, rangeBadgeText);
-      const firstTrendSlot = rawTrendSeries[0] || null;
-      const isMinuteTrend = firstTrendSlot?.granularity === 'minute';
-      const isHourlyTrend =
-        !isMinuteTrend &&
-        (firstTrendSlot?.granularity === 'hour' ||
-          (firstTrendSlot?.label || '').includes(':'));
-      const isHeatmapTrend =
-        !isMinuteTrend && !isHourlyTrend && rawTrendSeries.length > HEATMAP_DAYS_THRESHOLD;
-      patchAttr(trendGranularityHint, 'hidden', isHeatmapTrend);
-      patchAttr(heatmapModeSwitch.el, 'hidden', !isHeatmapTrend);
-      if (!isHeatmapTrend) {
-        patchText(
-          trendGranularityHint,
-          isMinuteTrend
-            ? t('cons.trendPointsHintMinute', {
-                minutes: Math.max(1, Number(firstTrendSlot?.stepMinutes) || 5),
-                points: rawTrendSeries.length || 0,
-              })
-            : isHourlyTrend
-              ? t('cons.trendPointsHintHourly', { points: rawTrendSeries.length || 0 })
-              : t('cons.trendPointsHintDaily', { points: rawTrendSeries.length || 0 })
-        );
-      } else {
-        heatmapModeSwitch.setValue(heatmapViewMode);
-      }
       const buildTrendModelSegments = (mergedSlotModels) =>
         partitionModelSegments(mergedSlotModels, modelColorMap, {
           maxMain: 5,
@@ -731,9 +671,21 @@ export const ConsumptionView = defineComponent({
           modelSegments: buildTrendModelSegments(mergedSlotModels),
         };
       });
-      trendChart.update(enrichedTrendSeries, {
-        heatmapMode: heatmapViewMode,
-        buildModelSegments: buildTrendModelSegments,
+      usageTrendCard.update({
+        rangeBadgeText,
+        rawTrendSeries,
+        enrichedTrendSeries,
+        buildTrendModelSegments,
+        quotaEfficiency: cons.quotaEfficiency || null,
+        displayCurrency: slice.displayCurrency,
+        fxStatus: slice.fxStatus,
+        locale: i18nStore.getState().locale,
+        hasUsage: totalTokens > 0 || Number(acct.calls || 0) > 0,
+      });
+      cumulativeQuotaCard.update({
+        rangeBadgeText,
+        rawTrendSeries,
+        quotaEfficiency: cons.quotaEfficiency || null,
       });
 
       ranking.render(model, { slice, activePoolFilter, totalTokens, costUsd });
@@ -819,12 +771,8 @@ export const ConsumptionView = defineComponent({
         xlsx: { label: t('cons.exportXlsx'), title: t('cons.exportXlsxTip') },
         md: { label: t('cons.exportMd'), title: t('cons.exportMdTip') },
       });
-      patchText(trendTitleSpan, t('cons.trendTitle'));
-      heatmapModeSwitch.setProps({
-        ariaLabel: t('cons.hmModeAria'),
-        modelValue: heatmapViewMode,
-        options: getHeatmapModeOptions(),
-      });
+      usageTrendCard.refreshLabels();
+      cumulativeQuotaCard.refreshLabels();
       ranking.refreshLocale();
       breakdown.refreshLocale();
       safetyMonitorCard.refs.refreshLabels();
@@ -857,8 +805,8 @@ export const ConsumptionView = defineComponent({
       unsubI18n();
       consExportMenu.destroy();
       cyclePoolSelect.destroy();
-      heatmapModeSwitch.destroy();
-      trendChart.destroy?.();
+      usageTrendCard.destroy();
+      cumulativeQuotaCard.destroy();
       timeFilterSwitch.destroy();
       startPicker.destroy();
       endPicker.destroy();

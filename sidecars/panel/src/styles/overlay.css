@@ -602,6 +602,21 @@
   color: var(--text-primary);
 }
 
+/* 周额度重置倒计时槽位（时钟图标 + 紧凑倒计时） */
+.wm-seg-weekly-reset {
+  width: auto;
+  min-width: 44px;
+  gap: 4px;
+}
+
+.wm-weekly-reset-text {
+  width: auto;
+  min-width: 28px;
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
 .wm-cap-slot.tone-good,
 .wm-cap-slot.tone-good .wm-slot-text {
   color: var(--metric-ok);

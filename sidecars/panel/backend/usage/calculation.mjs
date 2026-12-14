@@ -834,6 +834,25 @@ export function buildUsageTrendSeries(
       bucket.unpricedCalls = (bucket.unpricedCalls || 0) + item.unpricedCalls;
       bucket.calls += 1;
 
+      if (item.poolKey) {
+        if (!bucket._poolStats) {
+          Object.defineProperty(bucket, '_poolStats', {
+            value: new Map(),
+            enumerable: false,
+            configurable: true,
+            writable: true,
+          });
+        }
+        let sp = bucket._poolStats.get(item.poolKey);
+        if (!sp) {
+          sp = { tokens: 0, costUsd: 0, calls: 0 };
+          bucket._poolStats.set(item.poolKey, sp);
+        }
+        sp.tokens += item.tokens;
+        sp.costUsd += item.costUsd;
+        sp.calls += 1;
+      }
+
       if (item.mInfo && item.tokens > 0) {
         bucket.perModelStats ??= new Map();
         const mInfo = item.mInfo;

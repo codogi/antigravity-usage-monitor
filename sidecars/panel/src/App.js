@@ -27,12 +27,14 @@ import { dismissUiToast, getViewTabs, showUiToast, uiStore } from './store/uiSto
 import { BridgeStatusNotice } from './components/settings/BridgeStatusNotice.js';
 import { TopSessionHeader } from './components/layout/TopSessionHeader.js';
 import { TopLongPillNav } from './components/ui/TopLongPillNav.js';
+import { CustomDashboardView } from './views/CustomDashboardView.js';
 import { LiveOverviewView } from './views/LiveOverviewView.js';
 import { ConsumptionView } from './views/ConsumptionView.js';
 import { StepsDetailView } from './views/StepsDetailView.js';
 import { SettingsView } from './views/SettingsView.js';
 
 const APP_VIEW_SHORTCUT_MAP = Object.freeze({
+  0: 'dashboard',
   1: 'overview',
   2: 'consumption',
   3: 'steps',
@@ -67,6 +69,7 @@ export const App = defineComponent({
       },
     });
 
+    const dashboardView = CustomDashboardView();
     const overviewView = LiveOverviewView();
     const consumptionView = ConsumptionView();
     const stepsView = StepsDetailView({ onLayoutChange });
@@ -106,6 +109,7 @@ export const App = defineComponent({
     }
 
     const viewMap = {
+      dashboard: dashboardView.el,
       overview: overviewView.el,
       consumption: consumptionView.el,
       steps: stepsView.el,
@@ -113,6 +117,7 @@ export const App = defineComponent({
     };
 
     const stageEl = h('div', { className: 'viewport-stage' }, [
+      dashboardView.el,
       overviewView.el,
       consumptionView.el,
       stepsView.el,
@@ -185,7 +190,9 @@ export const App = defineComponent({
         for (const [key, paneEl] of Object.entries(viewMap)) {
           patchAttr(paneEl, 'hidden', key !== activeView);
         }
-        if (activeView === 'overview') {
+        if (activeView === 'dashboard') {
+          dashboardView.refs?.viewScrollbar?.refresh();
+        } else if (activeView === 'overview') {
           overviewView.refs?.viewScrollbar?.refresh();
         } else if (activeView === 'consumption') {
           consumptionView.refs?.viewScrollbar?.refresh();
@@ -350,6 +357,7 @@ export const App = defineComponent({
       globalBridgeNotice.destroy();
       sessionHeader.destroy();
       topPillNav.destroy();
+      dashboardView.destroy();
       overviewView.destroy();
       consumptionView.destroy();
       stepsView.destroy();
@@ -364,6 +372,7 @@ export const App = defineComponent({
         globalBridgeNotice,
         toastEl,
         toastActionBtn,
+        dashboardView,
         overviewView,
         consumptionView,
         stepsView,

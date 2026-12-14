@@ -63,7 +63,13 @@ export function aggregateSelectedWindowUsage({
   precollectedEntries = null,
   endpoint = null,
   nowMs: explicitNowMs = 0,
+  quotaEfficiencyProvider = null,
 }) {
+  const quotaHistSnap =
+    typeof quotaEfficiencyProvider?.getQuotaHistory === 'function'
+      ? quotaEfficiencyProvider.getQuotaHistory()
+      : null;
+  const quotaHistoryRevision = Number(quotaHistSnap?.revision || 0);
   const isRemote = Boolean(endpoint && endpoint.isRemote);
   const endpointKey = isRemote ? String(endpoint.id || 'remote') : 'local';
   const rawFamilyIds =
@@ -96,8 +102,10 @@ export function aggregateSelectedWindowUsage({
     selectedWindow.key === 'cycle' && effectiveCyclePool !== 'all'
       ? `cycle:${effectiveCyclePool}`
       : selectedWindow.key;
-  const hasDedicatedCarbonPool = poolCycleBuckets.has('Carbon');
-  const hasDedicatedArgonPool = poolCycleBuckets.has('Argon');
+  const hasDedicatedCarbonPool =
+    quotaPoolsMap instanceof Map ? quotaPoolsMap.has('Carbon') : poolCycleBuckets.has('Carbon');
+  const hasDedicatedArgonPool =
+    quotaPoolsMap instanceof Map ? quotaPoolsMap.has('Argon') : poolCycleBuckets.has('Argon');
   const poolByModel = new Map();
   const normalizedQuotaAccount =
     currentAccountName === null ? null : normalizeUsageOwnerAccount(currentAccountName);
@@ -169,6 +177,7 @@ export function aggregateSelectedWindowUsage({
           ? currentCheckWindows
           : [selectedWindow];
       if (
+        (candidate.quotaHistoryRevision || 0) === quotaHistoryRevision &&
         Boolean(effectivePrevWin.isFallbackWeek) ===
           Boolean(candidate.effectiveSelectedWindow?.isFallbackWeek) &&
         trend.hourly === candidate.trend.hourly &&
@@ -208,6 +217,7 @@ export function aggregateSelectedWindowUsage({
           finalizedSelectedSession: resolvedSelectedSession,
           finalizedSelectedAccount: res.finalizedSelectedAccount,
           trendSeries: res.trendSeries,
+          quotaEfficiency: res.quotaEfficiency ?? null,
           sourcesBreakdown: res.sourcesBreakdown,
           modelBreakdown: res.modelBreakdown,
           topConversations: res.topConversations || [],
@@ -289,6 +299,19 @@ export function aggregateSelectedWindowUsage({
     earliestSelectedStepMs,
     latestSelectedStepMs
   );
+  const quotaEfficiency =
+    typeof quotaEfficiencyProvider?.summarizeQuotaEfficiency === 'function'
+      ? quotaEfficiencyProvider.summarizeQuotaEfficiency({
+          historyEntry: quotaHistSnap?.historyEntry || null,
+          steps: selectedWindowSteps,
+          trendSeries,
+          startMs: effectiveSelectedWindow.startMs,
+          endMs: effectiveSelectedWindow.endMs,
+          rangeKey: selectedWindow.key,
+          poolFilter: effectiveCyclePool,
+          nowMs,
+        })
+      : null;
 
   const finalizedSelectedSession = finalizeUsageBucket(selectedSessionBucket);
   const finalizedSelectedAccount = finalizeUsageBucket(selectedAccountBucket);
@@ -312,6 +335,7 @@ export function aggregateSelectedWindowUsage({
     finalizedSelectedSession,
     finalizedSelectedAccount,
     trendSeries,
+    quotaEfficiency,
     sourcesBreakdown,
     modelBreakdown,
     topConversations,
@@ -328,6 +352,7 @@ export function aggregateSelectedWindowUsage({
       effectiveSelectedWindow,
       earliestActiveCyclePoolStartMs,
       trend,
+      quotaHistoryRevision,
       result: sliceResult,
       earliest: earliestSelectedStepMs,
       latest: latestSelectedStepMs,
@@ -378,14 +403,15 @@ export function aggregateSelectedWindowUsage({
 
         let poolBucketEntry = null;
         let mInfo = null;
+        let stepPoolKey = null;
+        const stepOwner = normalizeUsageOwnerAccount(st.accountName) || entryOwner;
+        const includeInQuotaPools =
+          normalizedQuotaAccount === null
+            ? false
+            : normalizedQuotaAccount === '' || stepOwner === ''
+              ? true
+              : stepOwner === normalizedQuotaAccount;
         if (selectedWindow.key === 'cycle') {
-          const stepOwner = normalizeUsageOwnerAccount(st.accountName) || entryOwner;
-          const includeInQuotaPools =
-            normalizedQuotaAccount === null
-              ? false
-              : normalizedQuotaAccount === '' || stepOwner === ''
-                ? true
-                : stepOwner === normalizedQuotaAccount;
           mInfo = resolveStepModel(st);
           const stepPool = resolveStepPoolAssignment(
             st,
@@ -396,6 +422,7 @@ export function aggregateSelectedWindowUsage({
             hasDedicatedArgonPool
           );
           poolBucketEntry = stepPool.bucket;
+          stepPoolKey = includeInQuotaPools ? stepPool.poolKey : null;
           if (effectiveCyclePool !== 'all' && stepPool.poolKey !== effectiveCyclePool) {
             continue;
           }
@@ -422,6 +449,16 @@ export function aggregateSelectedWindowUsage({
         }
 
         mInfo ??= resolveStepModel(st);
+        if (selectedWindow.key !== 'cycle' && includeInQuotaPools) {
+          stepPoolKey = resolveStepPoolAssignment(
+            st,
+            mInfo,
+            poolCycleBuckets,
+            poolByModel,
+            hasDedicatedCarbonPool,
+            hasDedicatedArgonPool
+          ).poolKey;
+        }
         const stepUsage = computeStepUsage(st, mInfo.pricing);
         const {
           inTok,
@@ -445,6 +482,7 @@ export function aggregateSelectedWindowUsage({
           if (tMs > latestSelectedStepMs && tMs <= MAX_TREND_TIMESTAMP_MS) latestSelectedStepMs = tMs;
           selectedWindowSteps.push({
             tMs,
+            qMs,
             tokens: stepTotalTokens,
             inputTokens: inTok,
             cacheReadTokens: cacheTok,
@@ -455,6 +493,7 @@ export function aggregateSelectedWindowUsage({
             unpricedCalls: unpriced,
             mInfo,
             responseModel: st.responseModel || '',
+            poolKey: stepPoolKey,
           });
         }
 
@@ -629,6 +668,7 @@ export function aggregateConsumptionPresetBundle(params) {
     session: agg.finalizedSelectedSession,
     account: agg.finalizedSelectedAccount,
     trendSeries: agg.trendSeries,
+    quotaEfficiency: agg.quotaEfficiency ?? null,
     sourcesBreakdown: agg.sourcesBreakdown,
     modelBreakdown: agg.modelBreakdown,
     topConversations: agg.topConversations || [],

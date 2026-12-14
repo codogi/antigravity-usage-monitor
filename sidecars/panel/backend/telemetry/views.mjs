@@ -541,25 +541,62 @@ export function createTelemetryQuickStats({
 
     let totalCost = 0;
     let unpricedCalls = 0;
+    let totalInputTokens = 0;
+    let totalCacheReadTokens = 0;
+    let totalOutputTokens = 0;
+    let totalStepCalls = 0;
     const accumulateStepsCost = (steps) => {
       if (!steps.length) return;
       const cached = quickCosts.get(steps);
       // Keep the original addition order when several agents contribute to one rounded price.
       const startingCost = totalCost;
-      if (cached && cached.startingCost === startingCost) {
+      if (cached && cached.startingCost === startingCost && cached.stepCalls !== undefined) {
         totalCost = cached.totalCost;
         unpricedCalls += cached.unpricedCalls;
+        totalInputTokens += cached.inputTokens;
+        totalCacheReadTokens += cached.cacheReadTokens;
+        totalOutputTokens += cached.outputTokens;
+        totalStepCalls += cached.stepCalls;
         return;
       }
       let missing = 0;
+      let inTok = 0;
+      let cacheTok = 0;
+      let outTok = 0;
+      let calls = 0;
       for (const st of steps) {
+        const isFailedAttempt = Boolean(st?.isFailedAttemptStep);
         const mInfo = resolveStepModel(st);
-        const c = computeStepCost(st, mInfo.pricing);
-        if (c === null) missing += 1;
-        else totalCost += c;
+        const c = isFailedAttempt ? null : computeStepCost(st, mInfo.pricing);
+        if (!isFailedAttempt) {
+          if (c === null) missing += 1;
+          else totalCost += c;
+          inTok += Math.max(0, Number(st?.inputTokens || 0));
+          cacheTok += Math.max(0, Number(st?.cacheReadTokens || 0));
+          const explicitOut = Number(st?.outputTokens || 0);
+          outTok += Math.max(
+            0,
+            explicitOut > 0
+              ? explicitOut
+              : Number(st?.thinkingTokens || 0) + Number(st?.responseTokens || 0)
+          );
+          calls += 1;
+        }
       }
-      quickCosts.set(steps, { startingCost, totalCost, unpricedCalls: missing });
+      quickCosts.set(steps, {
+        startingCost,
+        totalCost,
+        unpricedCalls: missing,
+        inputTokens: inTok,
+        cacheReadTokens: cacheTok,
+        outputTokens: outTok,
+        stepCalls: calls,
+      });
       unpricedCalls += missing;
+      totalInputTokens += inTok;
+      totalCacheReadTokens += cacheTok;
+      totalOutputTokens += outTok;
+      totalStepCalls += calls;
     };
     accumulateStepsCost(rootSteps);
 
@@ -636,6 +673,10 @@ export function createTelemetryQuickStats({
       latestTokPerSec = roundMetric(speedMetric(bestMetricStep).value);
     }
 
+    const totalTokens = totalInputTokens + totalCacheReadTokens + totalOutputTokens;
+    const promptTokens = totalInputTokens + totalCacheReadTokens;
+    const cacheHitPct =
+      promptTokens > 0 ? +((totalCacheReadTokens / promptTokens) * 100).toFixed(1) : 0;
     const stats = {
       modelShort,
       modelUpstream,
@@ -643,6 +684,12 @@ export function createTelemetryQuickStats({
       contextUsedPct,
       sessionCostUsd: roundSessionCost(totalCost),
       sessionUnpricedCalls: unpricedCalls,
+      totalTokens,
+      inputTokens: totalInputTokens,
+      cacheReadTokens: totalCacheReadTokens,
+      outputTokens: totalOutputTokens,
+      cacheHitPct,
+      stepCalls: totalStepCalls,
     };
     if (cidKey) {
       quickStatsMemo.set(cidKey, stats);
@@ -872,6 +919,12 @@ export function buildRunningConversationViews({
       contextUsedPct: qStats.contextUsedPct,
       sessionCostUsd: qStats.sessionCostUsd,
       sessionUnpricedCalls: qStats.sessionUnpricedCalls,
+      totalTokens: qStats.totalTokens,
+      inputTokens: qStats.inputTokens,
+      cacheReadTokens: qStats.cacheReadTokens,
+      outputTokens: qStats.outputTokens,
+      cacheHitPct: qStats.cacheHitPct,
+      stepCalls: qStats.stepCalls,
     });
   }
   return runningConversations;
@@ -919,6 +972,12 @@ export function buildConversationListViews(conversations, activeCascadeId, cache
             contextUsedPct: qStats.contextUsedPct,
             sessionCostUsd: qStats.sessionCostUsd,
             sessionUnpricedCalls: qStats.sessionUnpricedCalls,
+            totalTokens: qStats.totalTokens,
+            inputTokens: qStats.inputTokens,
+            cacheReadTokens: qStats.cacheReadTokens,
+            outputTokens: qStats.outputTokens,
+            cacheHitPct: qStats.cacheHitPct,
+            stepCalls: qStats.stepCalls,
           }
         : {}),
     };

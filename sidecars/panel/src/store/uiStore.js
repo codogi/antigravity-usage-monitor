@@ -7,6 +7,7 @@ import { t } from '../i18n/index.js';
 
 export function getViewTabs() {
   return [
+    { value: 'dashboard', label: t('nav.custom'), icon: 'layers' },
     { value: 'overview', label: t('nav.overview'), icon: 'pulse' },
     { value: 'consumption', label: t('nav.consumption'), icon: 'chart-bar' },
     { value: 'steps', label: t('nav.steps'), icon: 'table' },
@@ -15,7 +16,7 @@ export function getViewTabs() {
 }
 
 export const uiStore = createReactiveStore({
-  activeView: 'overview',
+  activeView: 'dashboard',
   monitorVisible: true,
   stepsSubTab: 'steps', // 'steps' | 'models'
   settingsSubTab: 'general', // 'general' | 'structure' | 'sessions' | 'account' | 'other'

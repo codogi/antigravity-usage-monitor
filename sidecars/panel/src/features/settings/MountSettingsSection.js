@@ -669,7 +669,8 @@ export function MountSettingsSection({
       slotKey === 'gemini_weekly' ||
       slotKey === 'argon_weekly' ||
       slotKey === 'claude_5h' ||
-      slotKey === 'claude_weekly';
+      slotKey === 'claude_weekly' ||
+      slotKey === 'weekly_reset';
     const targetKind = isCtx ? 'slot_ctx' : isQuota ? 'slot_quota' : 'slot_metric';
     if (liveHoverWidgetKind !== targetKind) {
       destroyLiveHoverWidget();
