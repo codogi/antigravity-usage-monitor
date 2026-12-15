@@ -2930,6 +2930,11 @@ Object.freeze({path: '/api/fx-sync',method: 'POST',action: 'fx_sync'}),
 Object.freeze({path: '/api/plugin-update',method: 'POST',action: 'plugin_update'}),
 Object.freeze({path: '/api/bridge/relaunch',method: 'POST',action: 'bridge_relaunch'}),
 Object.freeze({
+path: '/api/bridge/switch-conversation',
+method: 'POST',
+action: 'bridge_switch_conversation',
+}),
+Object.freeze({
 path: '/api/session-migration/catalog',
 method: 'GET',
 action: 'session_migration_catalog',
@@ -3947,27 +3952,29 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'cons.trendMetricTokens': 'Token',
 'cons.trendMetricUsdPerPct': 'USD/1%',
 'cons.trendMetricTokPerPct': 'Token/1%',
-'cons.quotaEffTitle': '每 1% 额度折算',
-'cons.quotaEffUsdPerPct': '每 1% 对应 USD',
-'cons.quotaEffTokPerPct': '每 1% 对应 Token',
-'cons.quotaEffConsumedMeta': '{win}实耗 {pct}',
-'cons.quotaEffCoverageMeta': '覆盖 {pct}',
-'cons.quotaEffUsdSub': '满池约 {full} · 计入 {cost}',
-'cons.quotaEffTokSub': '满池约 {full} · 缓存 {cache}',
+'cons.quotaEffTitle': '每消耗 1% 额度',
+'cons.quotaEffUsdPerPct': '每 1% 折合费用',
+'cons.quotaEffTokPerPct': '每 1% 用掉 Token',
+'cons.quotaEffConsumedMeta': '{win}实测消耗 {pct}',
+'cons.quotaEffCoverageMeta': '仅统计 {pct} 有额度记录的用量',
+'cons.quotaEffUsdSub': '100% 满额约 {full}（已统计 {cost}）',
+'cons.quotaEffTokSub': '100% 满额约用 {full}',
 'cons.quotaEffInsufficient': '区间额度波动不足 0.2%，暂无法折算',
 'cons.quotaEffNoHistory': '当前时间段暂无同步的额度历史记录',
 'cons.quotaEffTooltipLabel': '每 1% 额度',
-'cons.quotaEffTooltipWithPct': '每 1% 额度 (实耗 {pct})',
-'cons.cumTitle': '累计用量与额度',
+'cons.quotaEffTooltipWithPct': '每 1% 额度 (已用 {pct})',
+'cons.cumTitle': '累计消耗与每 1% Token 用量',
 'cons.cumRatioModeAria': 'Token 与额度比值模式',
-'cons.cumRatioSlot': '当期比值',
-'cons.cumRatioCumulative': '累计比值',
+'cons.cumRatioSlot': '单期每 1%',
+'cons.cumRatioCumulative': '累计每 1%',
+'cons.trendModeSlot': '当期',
+'cons.trendModeCumulative': '累计',
 'cons.cumLegTokens': '累计 Token',
-'cons.cumLegQuota': '累计额度',
-'cons.cumLegRatio': 'Token/1%',
-'cons.cumTipCumRatio': '累计 Token/1%',
-'cons.cumTipSlotRatio': '当期 Token/1%',
-'cons.cumSlotUncovered': '暂无额度采样',
+'cons.cumLegQuota': '期间消耗额度',
+'cons.cumLegRatio': '平均每 1% 用量',
+'cons.cumTipCumRatio': '累计每 1% 用量',
+'cons.cumTipSlotRatio': '本段每 1% 用量',
+'cons.cumSlotUncovered': '该时段无额度记录',
 'cons.allTime': '全部时间',
 'cons.hmModeAria': '热力图查看维度',
 'cons.hmModeDay': '日',
@@ -5243,6 +5250,19 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 "dash.pageIndicator": "第 {page} / {total} 页 · 共 {count} 条",
 "dash.runningPreviewHint": "近 {shown} / {total} 条",
 "dash.idleShowMore": "加载更多已休息任务（剩余 {count} 个）",
+"dash.recentTasksTitle": "近期修改任务",
+"dash.recentTasksMeta": "Top 5 · 点击联动切换主会话",
+"dash.recentTasksEmpty": "暂无近期任务",
+"dash.recentStatusRunning": "运行中",
+"dash.recentStatusWaiting": "等待中",
+"dash.recentStatusError": "异常",
+"dash.recentStatusCancelled": "已取消",
+"dash.recentStatusIdle": "已休眠",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} 轮",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "缓存 {pct}",
+"dash.hostSwitchNoDebugPort": "未检测到宿主调试端口，请在控制中心点击「一键重开」后即可联动切换主会话",
 });
 return { I18N_MESSAGES_ZH_CN };
 })();
@@ -5585,7 +5605,7 @@ const I18N_MESSAGES_ZH_TW = Object.freeze({
 "cons.quotaEffConsumedMeta": "{win}實耗 {pct}",
 "cons.quotaEffCoverageMeta": "覆蓋 {pct}",
 "cons.quotaEffUsdSub": "滿池約 {full} · 計入 {cost}",
-"cons.quotaEffTokSub": "滿池約 {full} · 快取 {cache}",
+"cons.quotaEffTokSub": "100% 滿額約用 {full}",
 "cons.quotaEffInsufficient": "區間額度波動不足 0.2%，暫無法換算",
 "cons.quotaEffNoHistory": "目前時間段暫無同步的額度歷史記錄",
 "cons.quotaEffTooltipLabel": "每 1% 額度",
@@ -5594,6 +5614,8 @@ const I18N_MESSAGES_ZH_TW = Object.freeze({
 "cons.cumRatioModeAria": "Token 與額度比值模式",
 "cons.cumRatioSlot": "當期比值",
 "cons.cumRatioCumulative": "累計比值",
+"cons.trendModeSlot": "當期",
+"cons.trendModeCumulative": "累計",
 "cons.cumLegTokens": "累計 Token",
 "cons.cumLegQuota": "累計額度",
 "cons.cumLegRatio": "Token/1%",
@@ -6862,6 +6884,19 @@ const I18N_MESSAGES_ZH_TW = Object.freeze({
 "dash.pageIndicator": "第 {page} / {total} 頁 · 共 {count} 筆",
 "dash.runningPreviewHint": "近 {shown} / {total} 筆",
 "dash.idleShowMore": "載入更多已休息任務（剩餘 {count} 個）",
+"dash.recentTasksTitle": "近期修改任務",
+"dash.recentTasksMeta": "Top 5 · 點擊聯動切換主工作階段",
+"dash.recentTasksEmpty": "暫無近期任務",
+"dash.recentStatusRunning": "執行中",
+"dash.recentStatusWaiting": "等待中",
+"dash.recentStatusError": "異常",
+"dash.recentStatusCancelled": "已取消",
+"dash.recentStatusIdle": "已休眠",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} 輪",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "快取 {pct}",
+"dash.hostSwitchNoDebugPort": "未偵測到宿主除錯連接埠，請在控制中心點擊「一鍵重開」後即可聯動切換主工作階段",
 });
 return { I18N_MESSAGES_ZH_TW };
 })();
@@ -7216,7 +7251,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'cons.quotaEffConsumedMeta': '{win} burned {pct}',
 'cons.quotaEffCoverageMeta': '{pct} covered',
 'cons.quotaEffUsdSub': 'Full pool ≈ {full} · Matched {cost}',
-'cons.quotaEffTokSub': 'Full pool ≈ {full} · Cache {cache}',
+'cons.quotaEffTokSub': 'Full pool ≈ {full}',
 'cons.quotaEffInsufficient': 'Need ≥ 0.2% quota movement in this range',
 'cons.quotaEffNoHistory': 'No recorded quota history for this range yet',
 'cons.quotaEffTooltipLabel': 'Per 1% quota',
@@ -7225,6 +7260,8 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'cons.cumRatioModeAria': 'Tokens per quota ratio mode',
 'cons.cumRatioSlot': 'Per-slot',
 'cons.cumRatioCumulative': 'Cumulative',
+'cons.trendModeSlot': 'Per-slot',
+'cons.trendModeCumulative': 'Cumulative',
 'cons.cumLegTokens': 'Cum. Tokens',
 'cons.cumLegQuota': 'Cum. Quota',
 'cons.cumLegRatio': 'Tok/1%',
@@ -8506,6 +8543,19 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 "dash.pageIndicator": "Page {page} / {total} · {count} steps",
 "dash.runningPreviewHint": "Latest {shown} / {total}",
 "dash.idleShowMore": "Show more idle tasks ({count} remaining)",
+"dash.recentTasksTitle": "Recent Tasks",
+"dash.recentTasksMeta": "Top 5 · Click to switch main session",
+"dash.recentTasksEmpty": "No recent tasks",
+"dash.recentStatusRunning": "Running",
+"dash.recentStatusWaiting": "Waiting",
+"dash.recentStatusError": "Error",
+"dash.recentStatusCancelled": "Cancelled",
+"dash.recentStatusIdle": "Idle",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} turns",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "Cache {pct}",
+"dash.hostSwitchNoDebugPort": "Host debug port not active. Use Relaunch in Control Center once to enable main-session sync",
 });
 return { I18N_MESSAGES_EN_US };
 })();
@@ -8848,7 +8898,7 @@ const I18N_MESSAGES_JA_JP = Object.freeze({
 "cons.quotaEffConsumedMeta": "{win}消費 {pct}",
 "cons.quotaEffCoverageMeta": "対象 {pct}",
 "cons.quotaEffUsdSub": "満枠 ≈ {full} · 対象 {cost}",
-"cons.quotaEffTokSub": "満枠 ≈ {full} · キャッシュ {cache}",
+"cons.quotaEffTokSub": "満枠 ≈ {full}",
 "cons.quotaEffInsufficient": "期間内のクォータ変動が 0.2% 未満のため算出不可",
 "cons.quotaEffNoHistory": "この期間のクォータ履歴がまだありません",
 "cons.quotaEffTooltipLabel": "1% あたり",
@@ -8857,6 +8907,8 @@ const I18N_MESSAGES_JA_JP = Object.freeze({
 "cons.cumRatioModeAria": "Token/クォータ比率モード",
 "cons.cumRatioSlot": "期間比",
 "cons.cumRatioCumulative": "累計比",
+"cons.trendModeSlot": "期間",
+"cons.trendModeCumulative": "累計",
 "cons.cumLegTokens": "累計 Token",
 "cons.cumLegQuota": "累計クォータ",
 "cons.cumLegRatio": "Tok/1%",
@@ -10125,6 +10177,19 @@ const I18N_MESSAGES_JA_JP = Object.freeze({
 "dash.pageIndicator": "{page} / {total} ページ · 計 {count} 件",
 "dash.runningPreviewHint": "直近 {shown} / {total} 件",
 "dash.idleShowMore": "待機中タスクをさらに表示（残り {count} 件）",
+"dash.recentTasksTitle": "最近のタスク",
+"dash.recentTasksMeta": "Top 5 · クリックでメインセッション切替",
+"dash.recentTasksEmpty": "最近のタスクはありません",
+"dash.recentStatusRunning": "実行中",
+"dash.recentStatusWaiting": "待機中",
+"dash.recentStatusError": "エラー",
+"dash.recentStatusCancelled": "キャンセル",
+"dash.recentStatusIdle": "休止中",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} 回",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "キャッシュ {pct}",
+"dash.hostSwitchNoDebugPort": "デバッグポートが未検出です。コントロールセンターで再起動するとメインセッションと連動します",
 });
 return { I18N_MESSAGES_JA_JP };
 })();
@@ -10467,7 +10532,7 @@ const I18N_MESSAGES_KO_KR = Object.freeze({
 "cons.quotaEffConsumedMeta": "{win} 실소모 {pct}",
 "cons.quotaEffCoverageMeta": "포함 {pct}",
 "cons.quotaEffUsdSub": "전체 ≈ {full} · 집계 {cost}",
-"cons.quotaEffTokSub": "전체 ≈ {full} · 캐시 {cache}",
+"cons.quotaEffTokSub": "전체 ≈ {full}",
 "cons.quotaEffInsufficient": "구간 내 쿼터 변동이 0.2% 미만입니다",
 "cons.quotaEffNoHistory": "이 기간에 기록된 쿼터 이력이 없습니다",
 "cons.quotaEffTooltipLabel": "1%당 환산",
@@ -10476,6 +10541,8 @@ const I18N_MESSAGES_KO_KR = Object.freeze({
 "cons.cumRatioModeAria": "Token/쿼터 비율 모드",
 "cons.cumRatioSlot": "구간 비율",
 "cons.cumRatioCumulative": "누적 비율",
+"cons.trendModeSlot": "구간",
+"cons.trendModeCumulative": "누적",
 "cons.cumLegTokens": "누적 Token",
 "cons.cumLegQuota": "누적 쿼터",
 "cons.cumLegRatio": "Tok/1%",
@@ -11744,6 +11811,19 @@ const I18N_MESSAGES_KO_KR = Object.freeze({
 "dash.pageIndicator": "{page} / {total} 페이지 · 총 {count}건",
 "dash.runningPreviewHint": "최근 {shown} / {total}건",
 "dash.idleShowMore": "대기 중 작업 더 보기 ({count}개 남음)",
+"dash.recentTasksTitle": "최근 수정된 작업",
+"dash.recentTasksMeta": "Top 5 · 클릭하여 주 세션 전환",
+"dash.recentTasksEmpty": "최근 작업 없음",
+"dash.recentStatusRunning": "실행 중",
+"dash.recentStatusWaiting": "대기 중",
+"dash.recentStatusError": "오류",
+"dash.recentStatusCancelled": "취소됨",
+"dash.recentStatusIdle": "휴면",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} 턴",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "캐시 {pct}",
+"dash.hostSwitchNoDebugPort": "호스트 디버그 포트가 비활성화되어 있습니다. 제어 센터에서 한 번 다시 실행하면 주 세션과 연동됩니다",
 });
 return { I18N_MESSAGES_KO_KR };
 })();
@@ -12086,7 +12166,7 @@ const I18N_MESSAGES_DE_DE = Object.freeze({
 "cons.quotaEffConsumedMeta": "{win} verbraucht {pct}",
 "cons.quotaEffCoverageMeta": "{pct} erfasst",
 "cons.quotaEffUsdSub": "Voll ≈ {full} · Erfasst {cost}",
-"cons.quotaEffTokSub": "Voll ≈ {full} · Cache {cache}",
+"cons.quotaEffTokSub": "Voll ≈ {full}",
 "cons.quotaEffInsufficient": "Mindestens 0,2 % Kontingentbewegung nötig",
 "cons.quotaEffNoHistory": "Noch kein Kontingentverlauf in diesem Zeitraum",
 "cons.quotaEffTooltipLabel": "Pro 1 % Kontingent",
@@ -12095,6 +12175,8 @@ const I18N_MESSAGES_DE_DE = Object.freeze({
 "cons.cumRatioModeAria": "Token-pro-Kontingent-Modus",
 "cons.cumRatioSlot": "Intervall",
 "cons.cumRatioCumulative": "Kumuliert",
+"cons.trendModeSlot": "Intervall",
+"cons.trendModeCumulative": "Kumuliert",
 "cons.cumLegTokens": "Kum. Tokens",
 "cons.cumLegQuota": "Kum. Kontingent",
 "cons.cumLegRatio": "Tok/1%",
@@ -13363,6 +13445,19 @@ const I18N_MESSAGES_DE_DE = Object.freeze({
 "dash.pageIndicator": "Seite {page} / {total} · {count} Schritte",
 "dash.runningPreviewHint": "Letzte {shown} / {total}",
 "dash.idleShowMore": "Mehr inaktive Aufgaben anzeigen ({count} übrig)",
+"dash.recentTasksTitle": "Letzte Aufgaben",
+"dash.recentTasksMeta": "Top 5 · Klick wechselt Hauptsitzung",
+"dash.recentTasksEmpty": "Keine letzten Aufgaben",
+"dash.recentStatusRunning": "Läuft",
+"dash.recentStatusWaiting": "Wartend",
+"dash.recentStatusError": "Fehler",
+"dash.recentStatusCancelled": "Abgebrochen",
+"dash.recentStatusIdle": "Inaktiv",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} Runden",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "Cache {pct}",
+"dash.hostSwitchNoDebugPort": "Host-Debug-Port nicht aktiv. Einmal im Kontrollzentrum neu starten für Hauptsitzungs-Sync",
 });
 return { I18N_MESSAGES_DE_DE };
 })();
@@ -13705,7 +13800,7 @@ const I18N_MESSAGES_FR_FR = Object.freeze({
 "cons.quotaEffConsumedMeta": "{win} utilisé {pct}",
 "cons.quotaEffCoverageMeta": "{pct} couvert",
 "cons.quotaEffUsdSub": "Plein ≈ {full} · Suivi {cost}",
-"cons.quotaEffTokSub": "Plein ≈ {full} · Cache {cache}",
+"cons.quotaEffTokSub": "Plein ≈ {full}",
 "cons.quotaEffInsufficient": "Au moins 0,2 % de variation requis sur la période",
 "cons.quotaEffNoHistory": "Aucun historique de quota enregistré pour cette période",
 "cons.quotaEffTooltipLabel": "Par 1 % de quota",
@@ -13714,6 +13809,8 @@ const I18N_MESSAGES_FR_FR = Object.freeze({
 "cons.cumRatioModeAria": "Mode ratio Tokens/quota",
 "cons.cumRatioSlot": "Par créneau",
 "cons.cumRatioCumulative": "Cumulé",
+"cons.trendModeSlot": "Par créneau",
+"cons.trendModeCumulative": "Cumulé",
 "cons.cumLegTokens": "Tokens cum.",
 "cons.cumLegQuota": "Quota cum.",
 "cons.cumLegRatio": "Tok/1%",
@@ -14982,6 +15079,19 @@ const I18N_MESSAGES_FR_FR = Object.freeze({
 "dash.pageIndicator": "Page {page} / {total} · {count} étapes",
 "dash.runningPreviewHint": "{shown} derniers / {total}",
 "dash.idleShowMore": "Afficher plus de tâches en veille ({count} restantes)",
+"dash.recentTasksTitle": "Tâches récentes",
+"dash.recentTasksMeta": "Top 5 · Cliquer pour changer de session",
+"dash.recentTasksEmpty": "Aucune tâche récente",
+"dash.recentStatusRunning": "En cours",
+"dash.recentStatusWaiting": "En attente",
+"dash.recentStatusError": "Erreur",
+"dash.recentStatusCancelled": "Annulé",
+"dash.recentStatusIdle": "Inactif",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} tours",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "Cache {pct}",
+"dash.hostSwitchNoDebugPort": "Port de débogage hôte inactif. Relancez depuis le Centre de contrôle pour synchroniser la session",
 });
 return { I18N_MESSAGES_FR_FR };
 })();
@@ -15336,7 +15446,7 @@ const I18N_MESSAGES_VI_VN = Object.freeze({
 'cons.quotaEffConsumedMeta': '{win} đã dùng {pct}',
 'cons.quotaEffCoverageMeta': 'phủ {pct}',
 'cons.quotaEffUsdSub': 'Đầy ≈ {full} · Khớp {cost}',
-'cons.quotaEffTokSub': 'Đầy ≈ {full} · Cache {cache}',
+'cons.quotaEffTokSub': 'Đầy ≈ {full}',
 'cons.quotaEffInsufficient': 'Cần biến động hạn mức tối thiểu 0.2% trong khoảng này',
 'cons.quotaEffNoHistory': 'Chưa có lịch sử hạn mức trong khoảng thời gian này',
 'cons.quotaEffTooltipLabel': 'Mỗi 1% hạn mức',
@@ -15345,6 +15455,8 @@ const I18N_MESSAGES_VI_VN = Object.freeze({
 'cons.cumRatioModeAria': 'Chế độ tỷ lệ Token/hạn mức',
 'cons.cumRatioSlot': 'Theo kỳ',
 'cons.cumRatioCumulative': 'Tích lũy',
+'cons.trendModeSlot': 'Theo kỳ',
+'cons.trendModeCumulative': 'Tích lũy',
 'cons.cumLegTokens': 'Token tích lũy',
 'cons.cumLegQuota': 'Hạn mức tích lũy',
 'cons.cumLegRatio': 'Tok/1%',
@@ -16626,6 +16738,19 @@ const I18N_MESSAGES_VI_VN = Object.freeze({
 "dash.pageIndicator": "Trang {page} / {total} · {count} bước",
 "dash.runningPreviewHint": "Gần nhất {shown} / {total}",
 "dash.idleShowMore": "Xem thêm tác vụ đã nghỉ (còn {count})",
+"dash.recentTasksTitle": "Tác vụ gần đây",
+"dash.recentTasksMeta": "Top 5 · Nhấn để chuyển phiên chính",
+"dash.recentTasksEmpty": "Chưa có tác vụ gần đây",
+"dash.recentStatusRunning": "Đang chạy",
+"dash.recentStatusWaiting": "Đang chờ",
+"dash.recentStatusError": "Lỗi",
+"dash.recentStatusCancelled": "Đã hủy",
+"dash.recentStatusIdle": "Nghỉ",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} lượt",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "Cache {pct}",
+"dash.hostSwitchNoDebugPort": "Chưa bật cổng gỡ lỗi. Hãy khởi chạy lại trong Trung tâm điều khiển để đồng bộ phiên chính",
 });
 return { I18N_MESSAGES_VI_VN };
 })();
@@ -16980,7 +17105,7 @@ const I18N_MESSAGES_RU_RU = Object.freeze({
 'cons.quotaEffConsumedMeta': '{win}: -{pct}',
 'cons.quotaEffCoverageMeta': 'покрытие {pct}',
 'cons.quotaEffUsdSub': 'Полный пул ≈ {full} · Учтено {cost}',
-'cons.quotaEffTokSub': 'Полный пул ≈ {full} · Кэш {cache}',
+'cons.quotaEffTokSub': 'Полный пул ≈ {full}',
 'cons.quotaEffInsufficient': 'Нужен сдвиг квоты ≥ 0.2% в выбранном интервале',
 'cons.quotaEffNoHistory': 'Нет сохранённой истории квоты за этот период',
 'cons.quotaEffTooltipLabel': 'На 1% квоты',
@@ -16989,6 +17114,8 @@ const I18N_MESSAGES_RU_RU = Object.freeze({
 'cons.cumRatioModeAria': 'Режим соотношения токенов и квоты',
 'cons.cumRatioSlot': 'За период',
 'cons.cumRatioCumulative': 'Накопл.',
+'cons.trendModeSlot': 'За период',
+'cons.trendModeCumulative': 'Накопл.',
 'cons.cumLegTokens': 'Накопл. токены',
 'cons.cumLegQuota': 'Накопл. квота',
 'cons.cumLegRatio': 'Ток/1%',
@@ -18270,6 +18397,19 @@ const I18N_MESSAGES_RU_RU = Object.freeze({
 "dash.pageIndicator": "Стр. {page} / {total} · всего {count}",
 "dash.runningPreviewHint": "Последние {shown} / {total}",
 "dash.idleShowMore": "Показать ещё задачи ({count} осталось)",
+"dash.recentTasksTitle": "Недавние задачи",
+"dash.recentTasksMeta": "Топ-5 · Нажмите для переключения сессии",
+"dash.recentTasksEmpty": "Нет недавних задач",
+"dash.recentStatusRunning": "Выполняется",
+"dash.recentStatusWaiting": "Ожидание",
+"dash.recentStatusError": "Ошибка",
+"dash.recentStatusCancelled": "Отменено",
+"dash.recentStatusIdle": "Неактивна",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} шагов",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "Кэш {pct}",
+"dash.hostSwitchNoDebugPort": "Порт отладки хоста не активен. Перезапустите через Центр управления для синхронизации сессии",
 });
 return { I18N_MESSAGES_RU_RU };
 })();
@@ -18624,7 +18764,7 @@ const I18N_MESSAGES_IT_IT = Object.freeze({
 'cons.quotaEffConsumedMeta': '{win} usato {pct}',
 'cons.quotaEffCoverageMeta': 'copertura {pct}',
 'cons.quotaEffUsdSub': 'Pieno ≈ {full} · Rilevato {cost}',
-'cons.quotaEffTokSub': 'Pieno ≈ {full} · Cache {cache}',
+'cons.quotaEffTokSub': 'Pieno ≈ {full}',
 'cons.quotaEffInsufficient': 'Serve almeno 0,2% di variazione quota in questo intervallo',
 'cons.quotaEffNoHistory': 'Nessuna cronologia quota registrata per questo intervallo',
 'cons.quotaEffTooltipLabel': 'Per 1% di quota',
@@ -18633,6 +18773,8 @@ const I18N_MESSAGES_IT_IT = Object.freeze({
 'cons.cumRatioModeAria': 'Modalità rapporto Token/quota',
 'cons.cumRatioSlot': 'Per slot',
 'cons.cumRatioCumulative': 'Cumulato',
+'cons.trendModeSlot': 'Per slot',
+'cons.trendModeCumulative': 'Cumulato',
 'cons.cumLegTokens': 'Token cum.',
 'cons.cumLegQuota': 'Quota cum.',
 'cons.cumLegRatio': 'Tok/1%',
@@ -19914,6 +20056,19 @@ const I18N_MESSAGES_IT_IT = Object.freeze({
 "dash.pageIndicator": "Pagina {page} / {total} · {count} passaggi",
 "dash.runningPreviewHint": "Ultimi {shown} / {total}",
 "dash.idleShowMore": "Mostra altre attività in pausa ({count} rimanenti)",
+"dash.recentTasksTitle": "Attività recenti",
+"dash.recentTasksMeta": "Top 5 · Clicca per cambiare sessione",
+"dash.recentTasksEmpty": "Nessuna attività recente",
+"dash.recentStatusRunning": "In esecuzione",
+"dash.recentStatusWaiting": "In attesa",
+"dash.recentStatusError": "Errore",
+"dash.recentStatusCancelled": "Annullato",
+"dash.recentStatusIdle": "Inattivo",
+"dash.recentStatTokens": "Token {tokens}",
+"dash.recentStatTurns": "{calls} turni",
+"dash.recentStatSpeed": "{speed} tok/s",
+"dash.recentStatCache": "Cache {pct}",
+"dash.hostSwitchNoDebugPort": "Porta debug host non attiva. Riavvia dal Centro di controllo per sincronizzare la sessione",
 });
 return { I18N_MESSAGES_IT_IT };
 })();
@@ -27422,7 +27577,7 @@ return { requestAccounts, requestAccountAction, submitAccountAction };
 })();
 
 // --- src/api/maintenanceApi.js ---
-const { postCacheRebuild, postCloudSync, postPluginUpdate, postFxSync, postBridgeRelaunch, requestQuotaReservationLog, postCliStatusLineAction } = (() => {
+const { postCacheRebuild, postCloudSync, postPluginUpdate, postFxSync, postBridgeRelaunch, postBridgeSwitchConversation, requestQuotaReservationLog, postCliStatusLineAction } = (() => {
 function postCacheRebuild(context){
 return callSidecarApiWithCompatibility('/api/cache/rebuild',{body:{},context});
 }
@@ -27443,6 +27598,13 @@ function postBridgeRelaunch(options,context){
 return callSidecarApiWithCompatibility('/api/bridge/relaunch',{
 body: options,
 compatibilityBody:{...options,__bridgeAction: 'relaunch'},
+context,
+});
+}
+function postBridgeSwitchConversation(cascadeId,context){
+return callSidecarApiWithCompatibility('/api/bridge/switch-conversation',{
+body:{cascadeId},
+compatibilityBody:{cascadeId,__bridgeAction: 'switch_conversation'},
 context,
 });
 }
@@ -27468,7 +27630,7 @@ return error.data;
 throw error;
 }
 }
-return { postCacheRebuild, postCloudSync, postPluginUpdate, postFxSync, postBridgeRelaunch, requestQuotaReservationLog, postCliStatusLineAction };
+return { postCacheRebuild, postCloudSync, postPluginUpdate, postFxSync, postBridgeRelaunch, postBridgeSwitchConversation, requestQuotaReservationLog, postCliStatusLineAction };
 })();
 
 // --- src/api/networkProxyApi.js ---
@@ -29713,7 +29875,7 @@ return { createTelemetryPolling };
 })();
 
 // --- src/store/telemetryActions.js ---
-const { seedActiveBundleVersion, setOverlayStepsDemand, captureEndpointContext, resetTelemetryForEndpointSwitch, fetchTelemetry, selectConversation, selectConsumptionTimeRange, selectConsumptionCyclePool, prefetchConsumptionPresets, fetchTaskStepsSnapshot, invalidateTelemetryPoll, clearConsumptionRangeCache, clearConversationViewCache, startAsyncTelemetryLoop, stopAsyncTelemetryLoop } = (() => {
+const { seedActiveBundleVersion, setOverlayStepsDemand, captureEndpointContext, resetTelemetryForEndpointSwitch, fetchTelemetry, selectConversation, selectConsumptionTimeRange, selectConsumptionCyclePool, prefetchConsumptionPresets, fetchTaskStepsSnapshot, switchHostConversation, invalidateTelemetryPoll, clearConsumptionRangeCache, clearConversationViewCache, startAsyncTelemetryLoop, stopAsyncTelemetryLoop } = (() => {
 let feedbackTimer = null;
 let deferredConvSyncTimer = null;
 let activeBundleVersion = 0;
@@ -30455,6 +30617,15 @@ if(err?.name === 'AbortError')return null;
 return null;
 }
 }
+async function switchHostConversation(cascadeId){
+const cleanId = String(cascadeId || '').trim();
+if(!cleanId)return{ok: false,switched: false};
+try{
+return await postBridgeSwitchConversation(cleanId);
+} catch{
+return{ok: false,switched: false};
+}
+}
 function invalidateTelemetryPoll(){inFlightTelemetryPoll = null;}
 function clearConsumptionRangeCache(){
 latestConsumptionReqSeq += 1;
@@ -30492,7 +30663,7 @@ deferredConvSyncTimer = null;
 });
 function startAsyncTelemetryLoop(intervalMs = 2000){return polling.start(intervalMs);}
 function stopAsyncTelemetryLoop(){polling.stop();}
-return { seedActiveBundleVersion, setOverlayStepsDemand, captureEndpointContext, resetTelemetryForEndpointSwitch, fetchTelemetry, selectConversation, selectConsumptionTimeRange, selectConsumptionCyclePool, prefetchConsumptionPresets, fetchTaskStepsSnapshot, invalidateTelemetryPoll, clearConsumptionRangeCache, clearConversationViewCache, startAsyncTelemetryLoop, stopAsyncTelemetryLoop };
+return { seedActiveBundleVersion, setOverlayStepsDemand, captureEndpointContext, resetTelemetryForEndpointSwitch, fetchTelemetry, selectConversation, selectConsumptionTimeRange, selectConsumptionCyclePool, prefetchConsumptionPresets, fetchTaskStepsSnapshot, switchHostConversation, invalidateTelemetryPoll, clearConsumptionRangeCache, clearConversationViewCache, startAsyncTelemetryLoop, stopAsyncTelemetryLoop };
 })();
 
 // --- src/store/settingsActions.js ---
@@ -54314,441 +54485,6 @@ shareBarEl,
 return { resolveSafetyMonitorAlert, SafetyMonitorCard };
 })();
 
-// --- src/components/widgets/UsageTrendCard.js ---
-const { createUsageTrendCard } = (() => {
-function getHeatmapModeOptions(includeAll = true){
-const opts =[
-{value: 'day',label: t('cons.hmModeDay')},
-{value: 'week',label: t('cons.hmModeWeek')},
-{value: 'month',label: t('cons.hmModeMonth')},
-];
-if(includeAll){
-opts.push({value: 'all',label: t('cons.hmModeAll')});
-}
-return opts;
-}
-function getMetricModeOptions(){
-return[
-{value: 'tokens',label: t('cons.trendMetricTokens')},
-{value: 'usdPerPct',label: t('cons.trendMetricUsdPerPct')},
-{value: 'tokensPerPct',label: t('cons.trendMetricTokPerPct')},
-];
-}
-function getEfficiencyWindowOptions(){
-return[
-{value: 'weekly',label: t('settings.account.winWeekly')},
-{value: '5h',label: t('settings.account.win5h')},
-];
-}
-function hasValidWinEfficiency(win){
-return Boolean(win &&(win.usdPerPct != null || win.tokensPerPct != null));
-}
-function checkHasSlotEfficiency(slots,poolKey,winKey){
-if(!Array.isArray(slots)|| slots.length === 0)return false;
-for(let i = 0;i < slots.length;i++){
-const pools = slots[i]?.quotaEfficiency?.pools;
-if(!pools || typeof pools !== 'object')continue;
-const pObj = poolKey && pools[poolKey]? pools[poolKey]: pools[Object.keys(pools)[0]];
-if(!pObj)continue;
-const wObj = winKey === '5h' ? pObj.win5h || pObj.winWeekly : pObj.winWeekly || pObj.win5h;
-if(wObj &&(wObj.usdPerPct != null || wObj.tokensPerPct != null)){
-return true;
-}
-}
-return false;
-}
-function createUsageTrendCard({
-initialRangeBadgeText = '',
-initialHintText = '',
-includeHeatmapAll = true,
-onSelectSlot = null,
-onSelectionChange = null,
-} ={}){
-let heatmapViewMode = 'day';
-let valueMode = 'tokens';
-let selectedEffPoolKey = '';
-let selectedEffWindow = '';
-let userSelectedEffWindow = false;
-let lastRenderState = null;
-const trendTitleSpan = h('span',{text: t('cons.trendTitle')});
-const trendRangeBadge = h('span',{className: 'cons-badge',text: initialRangeBadgeText});
-const trendGranularityHint = h('span',{
-className: 'cons-trend-hint text-muted text-mono cons-hover-hint',
-text: initialHintText,
-});
-const metricSwitch = SegmentedControl({
-ariaLabel: t('cons.trendMetricAria'),
-modelValue: valueMode,
-options: getMetricModeOptions(),
-onUpdateModelValue:(nextMode)=>{
-if(!['tokens','usdPerPct','tokensPerPct'].includes(nextMode))return;
-valueMode = nextMode;
-metricSwitch.setValue(nextMode);
-if(lastRenderState){
-syncChartAndEfficiency(lastRenderState);
-}
-},
-});
-metricSwitch.el.classList.add('cons-trend-metric-switch');
-patchAttr(metricSwitch.el,'hidden',true);
-const heatmapModeSwitch = SegmentedControl({
-ariaLabel: t('cons.hmModeAria'),
-modelValue: heatmapViewMode,
-options: getHeatmapModeOptions(includeHeatmapAll),
-onUpdateModelValue:(nextMode)=>{
-if(!['day','week','month','all'].includes(nextMode))return;
-heatmapViewMode = nextMode;
-heatmapModeSwitch.setValue(nextMode);
-trendChart.setHeatmapMode(nextMode);
-},
-});
-heatmapModeSwitch.el.classList.add('cons-hm-mode-switch');
-patchAttr(heatmapModeSwitch.el,'hidden',true);
-const trendChart = createTrendAreaChart({onSelectSlot});
-
-const effTitleEl = h('span',{
-className: 'cons-quota-eff-title',
-text: t('cons.quotaEffTitle'),
-});
-const effMetaBadge = h('span',{
-className: 'cons-badge text-mono',
-text: '',
-hidden: true,
-});
-const effPoolSelect = CustomSelect({
-className: 'cons-cycle-pool-select cons-quota-eff-pool-select',
-modelValue: '',
-options:[],
-onUpdateModelValue:(val)=>{
-selectedEffPoolKey = String(val || '');
-onSelectionChange?.({poolKey: selectedEffPoolKey,winKey: selectedEffWindow});
-if(lastRenderState){
-syncChartAndEfficiency(lastRenderState);
-}
-},
-});
-patchAttr(effPoolSelect.el,'hidden',true);
-const effWinSwitch = SegmentedControl({
-ariaLabel: t('settings.account.trendWinAria'),
-modelValue: 'weekly',
-options: getEfficiencyWindowOptions(),
-onUpdateModelValue:(val)=>{
-selectedEffWindow = val === '5h' ? '5h' : 'weekly';
-userSelectedEffWindow = true;
-effWinSwitch.setValue(selectedEffWindow);
-onSelectionChange?.({poolKey: selectedEffPoolKey,winKey: selectedEffWindow});
-if(lastRenderState){
-syncChartAndEfficiency(lastRenderState);
-}
-},
-});
-effWinSwitch.el.classList.add('cons-hm-mode-switch');
-const usdLabelEl = h('span',{
-className: 'text-muted cons-matrix-text',
-text: t('cons.quotaEffUsdPerPct'),
-});
-const usdHeroEl = h('strong',{className: 'cons-hero-num text-mono',text: '--'});
-const usdSecEl = h('span',{className: 'text-muted text-mono cons-matrix-text',text: '',hidden: true});
-const usdSubEl = h('span',{className: 'text-muted text-mono cons-quota-eff-sub',text: ''});
-const tokLabelEl = h('span',{
-className: 'text-muted cons-matrix-text',
-text: t('cons.quotaEffTokPerPct'),
-});
-const tokHeroEl = h('strong',{className: 'cons-hero-num text-mono',text: '--'});
-const tokSubEl = h('span',{className: 'text-muted text-mono cons-quota-eff-sub',text: ''});
-const effSectionEl = h('div',{className: 'cons-quota-eff-section',hidden: true},[
-h('div',{className: 'cons-quota-eff-head'},[
-h('div',{className: 'cons-quota-eff-head-left'},[effTitleEl,effMetaBadge]),
-h('div',{className: 'cons-quota-eff-head-right'},[effPoolSelect.el,effWinSwitch.el]),
-]),
-h('div',{className: 'cons-quota-eff-grid'},[
-h('div',{className: 'cons-col'},[
-usdLabelEl,
-h('div',{className: 'cons-baseline'},[usdHeroEl,usdSecEl]),
-usdSubEl,
-]),
-h('div',{className: 'cons-col'},[
-tokLabelEl,
-h('div',{className: 'cons-baseline'},[tokHeroEl]),
-tokSubEl,
-]),
-]),
-]);
-const panelEl = h('section',{className: 'panel'},[
-h('div',{className: 'panel-header cons-trend-head'},[
-h('span',{className: 'panel-title'},[trendTitleSpan,trendRangeBadge]),
-h('div',{className: 'cons-trend-head-right'},[
-metricSwitch.el,
-trendGranularityHint,
-heatmapModeSwitch.el,
-]),
-]),
-trendChart.el,
-effSectionEl,
-]);
-function syncChartAndEfficiency(state){
-const{
-enrichedTrendSeries,
-rawTrendSeries,
-buildTrendModelSegments,
-quotaEfficiency,
-displayCurrency,
-fxStatus,
-locale,
-hasUsage,
-} = state;
-const firstTrendSlot = rawTrendSeries[0]|| null;
-const isMinuteTrend = firstTrendSlot?.granularity === 'minute';
-const isHourlyTrend =
-!isMinuteTrend &&
-(firstTrendSlot?.granularity === 'hour' ||
-(firstTrendSlot?.label || '').includes(':'));
-const isHeatmapTrend =
-!isMinuteTrend && !isHourlyTrend && rawTrendSeries.length > HEATMAP_DAYS_THRESHOLD;
-const pools = Array.isArray(quotaEfficiency?.pools)? quotaEfficiency.pools :[];
-const showEffSection = pools.length > 0 || Boolean(hasUsage);
-patchAttr(effSectionEl,'hidden',!showEffSection);
-if(pools.length > 0){
-const matchedPool =
-pools.find((p)=> p.poolKey === selectedEffPoolKey)||
-pools.find((p)=> p.poolKey === quotaEfficiency?.defaultPool)||
-pools[0];
-selectedEffPoolKey = matchedPool?.poolKey || '';
-const showPoolSelect = pools.length > 1;
-if(showPoolSelect){
-effPoolSelect.setProps({
-modelValue: selectedEffPoolKey,
-options: pools.map((p)=>({
-value: p.poolKey,
-label: formatQuotaPoolLabel(p.poolLabel || p.poolKey),
-})),
-});
-patchAttr(effPoolSelect.el,'hidden',false);
-} else{
-effPoolSelect.close?.();
-patchAttr(effPoolSelect.el,'hidden',true);
-}
-const has5h = Boolean(matchedPool?.win5h);
-const hasWk = Boolean(matchedPool?.winWeekly);
-if(!userSelectedEffWindow ||(selectedEffWindow === '5h' && !has5h && hasWk)||(selectedEffWindow === 'weekly' && !hasWk && has5h)){
-const preferred =
-quotaEfficiency?.defaultWindow === '5h' || quotaEfficiency?.defaultWindow === 'weekly'
-? quotaEfficiency.defaultWindow
-: 'weekly';
-if(preferred === '5h' &&(has5h || !hasWk))selectedEffWindow = '5h';
-else if(preferred === 'weekly' &&(hasWk || !has5h))selectedEffWindow = 'weekly';
-else selectedEffWindow = hasWk ? 'weekly' : '5h';
-}
-effWinSwitch.setProps({
-modelValue: selectedEffWindow,
-options: getEfficiencyWindowOptions(),
-});
-patchAttr(effWinSwitch.el,'hidden',!has5h && !hasWk);
-const activeWinObj =
-selectedEffWindow === '5h'
-? matchedPool?.win5h || null
-: matchedPool?.winWeekly || null;
-const winValid = hasValidWinEfficiency(activeWinObj);
-const winLabel = t(
-selectedEffWindow === '5h' ? 'settings.account.win5h' : 'settings.account.winWeekly'
-);
-if(activeWinObj && Number(activeWinObj.consumedPct)> 0){
-const baseMeta = t('cons.quotaEffConsumedMeta',{
-win: winLabel,
-pct: formatPctNumber(activeWinObj.consumedPct,{withSymbol: true}),
-});
-const covPct = Math.round(Number(activeWinObj.coverageRatio || 0)* 100);
-const fullMeta =
-covPct > 0 && covPct < 98
-? `${baseMeta} · ${t('cons.quotaEffCoverageMeta',{pct: `${covPct}%`})}`
-: baseMeta;
-patchText(effMetaBadge,fullMeta);
-patchAttr(effMetaBadge,'hidden',false);
-} else{
-patchAttr(effMetaBadge,'hidden',true);
-}
-if(winValid && activeWinObj.usdPerPct != null){
-patchText(
-usdHeroEl,
-formatUsd(activeWinObj.usdPerPct,{precise: activeWinObj.usdPerPct < 1})
-);
-const secUsd = formatSecondaryCostApprox(activeWinObj.usdPerPct,{
-displayCurrency,
-locale,
-fxStatus,
-});
-patchText(usdSecEl,secUsd);
-patchAttr(usdSecEl,'hidden',!secUsd);
-const fullUsdStr =
-activeWinObj.eqFullUsd != null ? formatUsd(activeWinObj.eqFullUsd): '--';
-const matchedUsdStr = formatUsd(activeWinObj.matchedCostUsd,{
-precise: activeWinObj.matchedCostUsd > 0 && activeWinObj.matchedCostUsd < 0.1,
-});
-patchText(
-usdSubEl,
-t('cons.quotaEffUsdSub',{full: fullUsdStr,cost: matchedUsdStr})
-);
-} else{
-patchText(usdHeroEl,'--');
-patchAttr(usdSecEl,'hidden',true);
-patchText(usdSubEl,t('cons.quotaEffInsufficient'));
-}
-if(winValid && activeWinObj.tokensPerPct != null){
-patchText(tokHeroEl,formatTokensPrecise(activeWinObj.tokensPerPct));
-const fullTokStr =
-activeWinObj.eqFullTokens != null
-? formatTokensPrecise(activeWinObj.eqFullTokens)
-: '--';
-const cacheStr =
-activeWinObj.cacheHitPct != null
-? formatPctNumber(activeWinObj.cacheHitPct,{withSymbol: true})
-: '--';
-patchText(
-tokSubEl,
-t('cons.quotaEffTokSub',{full: fullTokStr,cache: cacheStr})
-);
-} else{
-patchText(tokHeroEl,'--');
-patchText(tokSubEl,t('cons.quotaEffInsufficient'));
-}
-} else if(showEffSection){
-selectedEffPoolKey = '';
-selectedEffWindow = selectedEffWindow || 'weekly';
-effPoolSelect.close?.();
-patchAttr(effPoolSelect.el,'hidden',true);
-patchAttr(effWinSwitch.el,'hidden',true);
-patchAttr(effMetaBadge,'hidden',true);
-patchText(usdHeroEl,'--');
-patchAttr(usdSecEl,'hidden',true);
-patchText(usdSubEl,t('cons.quotaEffNoHistory'));
-patchText(tokHeroEl,'--');
-patchText(tokSubEl,t('cons.quotaEffNoHistory'));
-}
-const hasSlotEff =
-!isHeatmapTrend &&
-checkHasSlotEfficiency(rawTrendSeries,selectedEffPoolKey,selectedEffWindow);
-patchAttr(metricSwitch.el,'hidden',!hasSlotEff);
-if(!hasSlotEff && valueMode !== 'tokens'){
-valueMode = 'tokens';
-}
-metricSwitch.setProps({
-modelValue: valueMode,
-options: getMetricModeOptions(),
-});
-trendChart.update(enrichedTrendSeries,{
-heatmapMode: heatmapViewMode,
-buildModelSegments: buildTrendModelSegments,
-valueMode: isHeatmapTrend ? 'tokens' : valueMode,
-efficiencyPoolKey: selectedEffPoolKey,
-efficiencyWindow: selectedEffWindow,
-});
-}
-function update({
-rangeBadgeText = '',
-rawTrendSeries =[],
-enrichedTrendSeries =[],
-buildTrendModelSegments = null,
-quotaEfficiency = null,
-displayCurrency = 'auto',
-fxStatus = null,
-locale = 'zh-CN',
-hasUsage = false,
-} ={}){
-patchText(trendRangeBadge,rangeBadgeText);
-const firstTrendSlot = rawTrendSeries[0]|| null;
-const isMinuteTrend = firstTrendSlot?.granularity === 'minute';
-const isHourlyTrend =
-!isMinuteTrend &&
-(firstTrendSlot?.granularity === 'hour' ||
-(firstTrendSlot?.label || '').includes(':'));
-const isHeatmapTrend =
-!isMinuteTrend && !isHourlyTrend && rawTrendSeries.length > HEATMAP_DAYS_THRESHOLD;
-patchAttr(trendGranularityHint,'hidden',isHeatmapTrend);
-patchAttr(heatmapModeSwitch.el,'hidden',!isHeatmapTrend);
-if(!isHeatmapTrend){
-patchText(
-trendGranularityHint,
-isMinuteTrend
-? t('cons.trendPointsHintMinute',{
-minutes: Math.max(1,Number(firstTrendSlot?.stepMinutes)|| 5),
-points: rawTrendSeries.length || 0,
-})
-: isHourlyTrend
-? t('cons.trendPointsHintHourly',{points: rawTrendSeries.length || 0})
-: t('cons.trendPointsHintDaily',{points: rawTrendSeries.length || 0})
-);
-} else{
-heatmapModeSwitch.setValue(heatmapViewMode);
-}
-lastRenderState ={
-rawTrendSeries,
-enrichedTrendSeries,
-buildTrendModelSegments,
-quotaEfficiency,
-displayCurrency,
-fxStatus,
-locale,
-hasUsage,
-};
-syncChartAndEfficiency(lastRenderState);
-}
-function refreshLabels(){
-patchText(trendTitleSpan,t('cons.trendTitle'));
-patchText(effTitleEl,t('cons.quotaEffTitle'));
-patchText(usdLabelEl,t('cons.quotaEffUsdPerPct'));
-patchText(tokLabelEl,t('cons.quotaEffTokPerPct'));
-patchAttr(metricSwitch.el,'aria-label',t('cons.trendMetricAria'));
-patchAttr(heatmapModeSwitch.el,'aria-label',t('cons.hmModeAria'));
-patchAttr(effWinSwitch.el,'aria-label',t('settings.account.trendWinAria'));
-heatmapModeSwitch.setProps({
-modelValue: heatmapViewMode,
-options: getHeatmapModeOptions(includeHeatmapAll),
-});
-metricSwitch.setProps({
-modelValue: valueMode,
-options: getMetricModeOptions(),
-});
-effWinSwitch.setProps({
-modelValue: selectedEffWindow || 'weekly',
-options: getEfficiencyWindowOptions(),
-});
-}
-function destroy(){
-trendChart.destroy();
-metricSwitch.destroy?.();
-heatmapModeSwitch.destroy?.();
-effPoolSelect.destroy?.();
-effWinSwitch.destroy?.();
-lastRenderState = null;
-}
-function setEfficiencySelection({poolKey,winKey} ={}){
-let changed = false;
-if(poolKey && poolKey !== selectedEffPoolKey){
-selectedEffPoolKey = poolKey;
-changed = true;
-}
-if(winKey &&(winKey === '5h' || winKey === 'weekly')&& winKey !== selectedEffWindow){
-selectedEffWindow = winKey;
-userSelectedEffWindow = true;
-changed = true;
-}
-if(changed && lastRenderState){
-syncChartAndEfficiency(lastRenderState);
-}
-}
-return{
-el: panelEl,
-trendChart,
-heatmapModeSwitch,
-update,
-setEfficiencySelection,
-refreshLabels,
-destroy,
-};
-}
-return { createUsageTrendCard };
-})();
-
 // --- src/components/widgets/CumulativeQuotaCard.js ---
 const { createCumulativeQuotaCard } = (() => {
 function getWindowOptions(){
@@ -54759,8 +54495,8 @@ return[
 }
 function getRatioModeOptions(){
 return[
-{value: 'slot',label: t('cons.cumRatioSlot')},
-{value: 'cumulative',label: t('cons.cumRatioCumulative')},
+{value: 'slot',label: t('cons.trendModeSlot')},
+{value: 'cumulative',label: t('cons.trendModeCumulative')},
 ];
 }
 function buildPolylinePath(points){
@@ -54790,18 +54526,20 @@ return Array.from(set).sort((a,b)=> a - b);
 }
 function createCumulativeQuotaCard({
 initialRangeBadgeText = '',
+embedded = false,
 onSelectionChange = null,
 } ={}){
 const DEFAULT_VIEW_W = 460;
-const VIEW_H = 184;
-const TOP_Y = 26;
-const BOTTOM_Y = 164;
+const VIEW_H = 192;
+const TOP_Y = 34;
+const BOTTOM_Y = 166;
 const SPAN_Y = BOTTOM_Y - TOP_Y;
 let viewW = DEFAULT_VIEW_W;
 let selectedPoolKey = '';
 let selectedWinKey = '';
 let userPickedWin = false;
 let ratioMode = 'slot';
+let showRatioBars = true;
 let lastInputState = null;
 let lastRenderSig = '';
 let computedPoints =[];
@@ -54811,6 +54549,8 @@ let cachedSvgRect = null;
 let tickElsByIdx = new Map();
 const barPool =[];
 const barLabelPool =[];
+const tokLabelPool =[];
+const quotaLabelPool =[];
 const tokDotPool =[];
 const quotaDotPool =[];
 const vGridPool =[];
@@ -54852,13 +54592,30 @@ if(lastInputState)renderFromState(lastInputState);
 },
 });
 ratioModeSwitch.el.classList.add('cons-trend-metric-switch');
+const ratioToggleBtn = h('button',{
+type: 'button',
+className: 'seg-btn cons-cum-ratio-toggle is-active',
+text: t('cons.trendMetricTokPerPct'),
+'aria-pressed': 'true',
+onClick:()=>{
+showRatioBars = !showRatioBars;
+patchClasses(ratioToggleBtn,{'is-active': showRatioBars});
+patchAttr(ratioToggleBtn,'aria-pressed',showRatioBars ? 'true' : 'false');
+if(lastInputState)renderFromState(lastInputState);
+},
+});
 
-const legTokLabelEl = h('span',{className: 'cons-cum-leg-label',text: t('cons.cumLegTokens')});
+const legTokLabelEl = h('span',{className: 'cons-cum-leg-label',text: t('cons.trendMetricTokens')});
 const legTokValEl = h('strong',{className: 'cons-cum-leg-val text-mono',text: '--'});
 const legQuotaLabelEl = h('span',{className: 'cons-cum-leg-label',text: t('cons.cumLegQuota')});
 const legQuotaValEl = h('strong',{className: 'cons-cum-leg-val text-mono',text: '--'});
 const legRatioLabelEl = h('span',{className: 'cons-cum-leg-label',text: t('cons.cumLegRatio')});
 const legRatioValEl = h('strong',{className: 'cons-cum-leg-val text-mono',text: '--'});
+const legRatioItemEl = h('span',{className: 'cons-cum-leg-item'},[
+h('span',{className: 'dot-swatch cons-cum-swatch is-ratio'}),
+legRatioLabelEl,
+legRatioValEl,
+]);
 const legendRow = h('div',{className: 'cons-cum-legend'},[
 h('span',{className: 'cons-cum-leg-item'},[
 h('span',{className: 'dot-swatch cons-cum-swatch is-tokens'}),
@@ -54870,11 +54627,7 @@ h('span',{className: 'dot-swatch cons-cum-swatch is-quota'}),
 legQuotaLabelEl,
 legQuotaValEl,
 ]),
-h('span',{className: 'cons-cum-leg-item'},[
-h('span',{className: 'dot-swatch cons-cum-swatch is-ratio'}),
-legRatioLabelEl,
-legRatioValEl,
-]),
+legRatioItemEl,
 ]);
 
 const svg = document.createElementNS(SVG_NS,'svg');
@@ -54908,6 +54661,12 @@ svg.appendChild(barsGroup);
 const barLabelsGroup = document.createElementNS(SVG_NS,'g');
 barLabelsGroup.setAttribute('class','cons-cum-bar-labels');
 svg.appendChild(barLabelsGroup);
+const tokLabelsGroup = document.createElementNS(SVG_NS,'g');
+tokLabelsGroup.setAttribute('class','cons-cum-top-tok-labels');
+svg.appendChild(tokLabelsGroup);
+const quotaLabelsGroup = document.createElementNS(SVG_NS,'g');
+quotaLabelsGroup.setAttribute('class','cons-cum-top-quota-labels');
+svg.appendChild(quotaLabelsGroup);
 const tokLinePath = document.createElementNS(SVG_NS,'path');
 tokLinePath.setAttribute('class','cons-cum-line is-tokens');
 tokLinePath.setAttribute('fill','none');
@@ -55002,13 +54761,19 @@ xAxisEl,
 emptyEl,
 tooltipEl,
 ]);
-const panelEl = h('section',{className: 'panel',hidden: true},[
+const panelEl = embedded
+? h('div',{className: 'cons-cum-embedded',hidden: true},[
+legendRow,
+chartWrap,
+])
+: h('section',{className: 'panel',hidden: true},[
 h('div',{className: 'panel-header cons-trend-head'},[
 h('span',{className: 'panel-title'},[titleSpan,rangeBadgeEl]),
 h('div',{className: 'cons-trend-head-right'},[
 poolSelect.el,
 winSwitch.el,
 ratioModeSwitch.el,
+ratioToggleBtn,
 ]),
 ]),
 legendRow,
@@ -55062,7 +54827,7 @@ if(pointer)lastPointer = pointer;
 patchAttr(hoverLine,'hidden',false);
 patchAttr(hoverLine,'x1',item.x.toFixed(1));
 patchAttr(hoverLine,'x2',item.x.toFixed(1));
-if(item.hasCoverage && item.tokY != null){
+if(item.plotHasTokens && item.tokY != null){
 patchAttr(hoverTokDot,'hidden',false);
 patchAttr(hoverTokDot,'cx',item.x.toFixed(1));
 patchAttr(hoverTokDot,'cy',item.tokY.toFixed(1));
@@ -55079,6 +54844,7 @@ patchAttr(hoverQuotaDot,'hidden',true);
 for(const[tIdx,el]of tickElsByIdx.entries()){
 patchClasses(el,{'is-hovered': tIdx === idx});
 }
+const isCumMode = ratioMode === 'cumulative';
 patchText(tipTitleEl,formatTrendSlotFullLabel(item.slot)|| item.slot.label || '--');
 patchText(
 tipSlotMetaEl,
@@ -55086,13 +54852,18 @@ item.hasCoverage
 ? `+${formatTokensPrecise(item.slotTokens)} · +${formatPctNumber(item.slotQuotaPct,{withSymbol: true})}`
 : t('cons.cumSlotUncovered')
 );
+patchText(tipTokK,isCumMode ? t('cons.cumLegTokens'): t('cons.trendMetricTokens'));
 patchText(
 tipTokV,
-item.hasCoverage ? formatTokensPrecise(item.cumTokens): '--'
+isCumMode
+?(item.hasCoverage ? formatTokensPrecise(item.cumTokens): '--')
+: formatTokensPrecise(item.rawSlotTokens)
 );
 patchText(
 tipQuotaV,
-item.hasCoverage ? formatPctNumber(item.cumQuotaPct,{withSymbol: true}): '--'
+item.hasCoverage
+? formatPctNumber(isCumMode ? item.cumQuotaPct : item.slotQuotaPct,{withSymbol: true})
+: '--'
 );
 const cumRatioParts =[];
 if(item.cumTokensPerPct != null){
@@ -55230,15 +55001,26 @@ ratioModeSwitch.setProps({
 modelValue: ratioMode,
 options: getRatioModeOptions(),
 });
+const activeWinObj =
+selectedWinKey === '5h'
+? matchedPool?.win5h || null
+: matchedPool?.winWeekly || null;
+const isCumMode = ratioMode === 'cumulative';
 
 let runTokens = 0;
 let runCostUsd = 0;
 let runQuotaPct = 0;
 let coveredCount = 0;
 let maxCumTokens = 0;
+let maxSlotTokens = 0;
+let maxTotalTokens = 0;
 let maxCumQuotaPct = 0;
+let maxSlotQuotaPct = 0;
 let maxBarRatio = 0;
 const rawPoints = slots.map((slot)=>{
+const rawSlotTokens = Math.max(0,Number(slot?.tokens || 0));
+maxTotalTokens += rawSlotTokens;
+if(rawSlotTokens > maxSlotTokens)maxSlotTokens = rawSlotTokens;
 const pEntry = slot?.quotaEfficiency?.pools?.[selectedPoolKey]|| null;
 const winObj =
 selectedWinKey === '5h'
@@ -55249,6 +55031,7 @@ if(!hasCoverage){
 return{
 slot,
 hasCoverage: false,
+rawSlotTokens,
 slotTokens: 0,
 slotQuotaPct: 0,
 cumTokens: runTokens,
@@ -55257,6 +55040,9 @@ cumTokensPerPct: null,
 cumUsdPerPct: null,
 slotTokensPerPct: null,
 slotUsdPerPct: null,
+plotHasTokens: !isCumMode,
+plotTokens: isCumMode ? runTokens : rawSlotTokens,
+plotQuota: null,
 barRatioVal: null,
 };
 }
@@ -55279,13 +55065,19 @@ const slotUsdPerPct =
 winObj.usdPerPct != null && Number(winObj.usdPerPct)> 0
 ? Number(winObj.usdPerPct)
 : null;
-const barRatioVal = ratioMode === 'cumulative' ? cumTokensPerPct : slotTokensPerPct;
+const barRatioVal = !showRatioBars
+? null
+: isCumMode
+? cumTokensPerPct
+: slotTokensPerPct;
 if(runTokens > maxCumTokens)maxCumTokens = runTokens;
 if(runQuotaPct > maxCumQuotaPct)maxCumQuotaPct = runQuotaPct;
+if(slotQuotaPct > maxSlotQuotaPct)maxSlotQuotaPct = slotQuotaPct;
 if(barRatioVal != null && barRatioVal > maxBarRatio)maxBarRatio = barRatioVal;
 return{
 slot,
 hasCoverage: true,
+rawSlotTokens,
 slotTokens,
 slotQuotaPct,
 cumTokens: runTokens,
@@ -55294,23 +55086,72 @@ cumTokensPerPct,
 cumUsdPerPct,
 slotTokensPerPct,
 slotUsdPerPct,
+plotHasTokens: true,
+plotTokens: isCumMode ? runTokens : rawSlotTokens,
+plotQuota: isCumMode ? +runQuotaPct.toFixed(2): slotQuotaPct,
 barRatioVal,
 };
 });
-const hasDrawable = coveredCount > 0 &&(maxCumTokens > 0 || maxCumQuotaPct > 0);
+
+const authQuotaPct =
+activeWinObj && Number(activeWinObj.consumedPct)> 0 ? Number(activeWinObj.consumedPct): 0;
+const authTokens =
+activeWinObj && Number(activeWinObj.matchedTokens)> 0
+? Number(activeWinObj.matchedTokens)
+: runTokens;
+if(
+authQuotaPct > 0 &&
+runQuotaPct > 0 &&
+Math.abs(runQuotaPct - authQuotaPct)> 0.001 &&
+Math.abs(runQuotaPct - authQuotaPct)<= Math.max(2.0,authQuotaPct * 0.1)
+){
+const quotaScale = authQuotaPct / runQuotaPct;
+maxCumQuotaPct = 0;
+if(ratioMode === 'cumulative')maxBarRatio = 0;
+for(let i = 0;i < rawPoints.length;i++){
+const pt = rawPoints[i];
+if(!pt.hasCoverage)continue;
+const scaledCumQuota = +(pt.cumQuotaPct * quotaScale).toFixed(2);
+pt.cumQuotaPct = scaledCumQuota;
+pt.cumTokensPerPct =
+scaledCumQuota >= 0.2 && pt.cumTokens > 0
+? Math.round(pt.cumTokens / scaledCumQuota)
+: null;
+if(isCumMode){
+pt.plotQuota = scaledCumQuota;
+if(showRatioBars){
+pt.barRatioVal = pt.cumTokensPerPct;
+if(pt.barRatioVal != null && pt.barRatioVal > maxBarRatio)maxBarRatio = pt.barRatioVal;
+}
+}
+if(scaledCumQuota > maxCumQuotaPct)maxCumQuotaPct = scaledCumQuota;
+}
+runQuotaPct = authQuotaPct;
+}
+const hasDrawable = coveredCount > 0 &&(maxCumTokens > 0 || maxCumQuotaPct > 0 || maxSlotTokens > 0);
 patchAttr(plotStage,'hidden',!hasDrawable);
 patchAttr(xAxisEl,'hidden',!hasDrawable);
 patchAttr(emptyEl,'hidden',hasDrawable);
-patchText(legTokValEl,hasDrawable ? formatTokensPrecise(runTokens): '--');
+const displayTotalTokens = isCumMode
+?(authQuotaPct > 0 && authTokens > 0 ? authTokens : runTokens)
+: maxTotalTokens;
+const displayTotalQuota = authQuotaPct > 0 ? authQuotaPct : runQuotaPct;
+patchText(legTokLabelEl,isCumMode ? t('cons.cumLegTokens'): t('cons.trendMetricTokens'));
+patchText(legTokValEl,hasDrawable ? formatTokensPrecise(displayTotalTokens): '--');
 patchText(
 legQuotaValEl,
-hasDrawable ? formatPctNumber(runQuotaPct,{withSymbol: true}): '--'
+hasDrawable ? formatPctNumber(displayTotalQuota,{withSymbol: true}): '--'
 );
 const overallRatio =
-runQuotaPct >= 0.2 && runTokens > 0 ? Math.round(runTokens / runQuotaPct): null;
+activeWinObj?.tokensPerPct != null && Number(activeWinObj.tokensPerPct)> 0
+? Number(activeWinObj.tokensPerPct)
+: displayTotalQuota >= 0.2 && runTokens > 0
+? Math.round(runTokens / displayTotalQuota)
+: null;
+patchAttr(legRatioItemEl,'hidden',!showRatioBars);
 patchText(
 legRatioValEl,
-overallRatio != null ? `${formatTokensPrecise(overallRatio)}/1%` : '--'
+overallRatio != null ? formatTokensPrecise(overallRatio): '--'
 );
 if(!hasDrawable){
 computedPoints =[];
@@ -55319,25 +55160,28 @@ return;
 }
 syncViewWidth();
 const locale = getEffectiveLocale();
-const sig = `${locale}|${viewW}|${selectedPoolKey}|${selectedWinKey}|${ratioMode}|${rawPoints
+const sig = `${locale}|${viewW}|${selectedPoolKey}|${selectedWinKey}|${ratioMode}|${showRatioBars ? 1 : 0}|${rawPoints
 .map(
 (p)=>
-`${p.slot.label || ''}:${p.hasCoverage ? 1 : 0}:${p.cumTokens}:${p.cumQuotaPct}:${p.barRatioVal ?? ''}`
+`${p.slot.label || ''}:${p.hasCoverage ? 1 : 0}:${p.plotTokens}:${p.plotQuota ?? ''}:${p.barRatioVal ?? ''}`
 )
 .join('|')}`;
 const leftX = 1;
 const rightX = Math.max(leftX + 20,viewW - 1);
 const spanX = rightX - leftX;
 const isSingle = slots.length === 1;
-const tokDenom = Math.max(1,maxCumTokens);
-const quotaDenom = Math.max(0.01,maxCumQuotaPct);
+const tokDenom = Math.max(1,isCumMode ? maxCumTokens : maxSlotTokens);
+const quotaDenom = Math.max(0.01,isCumMode ? maxCumQuotaPct : maxSlotQuotaPct);
 const barDenom = Math.max(1,maxBarRatio);
 computedPoints = rawPoints.map((p,idx)=>{
 const x = isSingle
 ?(leftX + rightX)/ 2
 : leftX +(idx / Math.max(1,slots.length - 1))* spanX;
-const tokY = p.hasCoverage ? BOTTOM_Y -(p.cumTokens / tokDenom)* SPAN_Y : null;
-const quotaY = p.hasCoverage ? BOTTOM_Y -(p.cumQuotaPct / quotaDenom)* SPAN_Y : null;
+const tokY = p.plotHasTokens ? BOTTOM_Y -(p.plotTokens / tokDenom)* SPAN_Y : null;
+const quotaY =
+p.hasCoverage && p.plotQuota != null
+? BOTTOM_Y -(p.plotQuota / quotaDenom)* SPAN_Y
+: null;
 const barH =
 p.barRatioVal != null && maxBarRatio > 0
 ? Math.max(3,(p.barRatioVal / barDenom)*(SPAN_Y * 0.82))
@@ -55346,8 +55190,9 @@ return{...p,x,tokY,quotaY,barH};
 });
 if(sig !== lastRenderSig){
 lastRenderSig = sig;
-const coveredPts = computedPoints.filter((p)=> p.hasCoverage);
-const tokCoords = coveredPts.map((p)=>({x: p.x,y: p.tokY}));
+const tokPts = computedPoints.filter((p)=> p.plotHasTokens && p.tokY != null);
+const coveredPts = computedPoints.filter((p)=> p.hasCoverage && p.quotaY != null);
+const tokCoords = tokPts.map((p)=>({x: p.x,y: p.tokY}));
 const quotaCoords = coveredPts.map((p)=>({x: p.x,y: p.quotaY}));
 patchAttr(tokLinePath,'d',buildPolylinePath(tokCoords));
 patchAttr(quotaLinePath,'d',buildPolylinePath(quotaCoords));
@@ -55388,7 +55233,7 @@ lblEl.setAttribute('class','trend-point-label is-ratio text-mono');
 barLabelPool.push(lblEl);
 }
 const anchor = p.x < leftX + 26 ? 'start' : p.x > rightX - 26 ? 'end' : 'middle';
-const ly = Math.max(12,by - 5);
+const ly = BOTTOM_Y + 14;
 patchAttr(lblEl,'x',p.x.toFixed(1));
 patchAttr(lblEl,'y',ly.toFixed(1));
 patchAttr(lblEl,'text-anchor',anchor);
@@ -55406,8 +55251,8 @@ barLabelsGroup.removeChild(barLabelsGroup.lastChild);
 
 let tdCount = 0;
 let qdCount = 0;
-for(let i = 0;i < coveredPts.length;i++){
-const p = coveredPts[i];
+for(let i = 0;i < tokPts.length;i++){
+const p = tokPts[i];
 let td = tokDotPool[tdCount];
 if(!td){
 td = document.createElementNS(SVG_NS,'circle');
@@ -55421,6 +55266,9 @@ if(tokDotsGroup.children[tdCount]!== td){
 tokDotsGroup.insertBefore(td,tokDotsGroup.children[tdCount]|| null);
 }
 tdCount += 1;
+}
+for(let i = 0;i < coveredPts.length;i++){
+const p = coveredPts[i];
 let qd = quotaDotPool[qdCount];
 if(!qd){
 qd = document.createElementNS(SVG_NS,'circle');
@@ -55440,28 +55288,55 @@ while(quotaDotsGroup.children.length > qdCount){
 quotaDotsGroup.removeChild(quotaDotsGroup.lastChild);
 }
 
-const lastPt = coveredPts[coveredPts.length - 1];
-if(lastPt){
-const anchor = lastPt.x > rightX - 44 ? 'end' : lastPt.x < leftX + 44 ? 'start' : 'middle';
-const tokLblY = Math.max(12,lastPt.tokY - 7);
-let qLblY = Math.max(12,lastPt.quotaY - 7);
-if(Math.abs(tokLblY - qLblY)< 12){
-qLblY = Math.min(BOTTOM_Y - 6,tokLblY + 13);
+const showAllTopLabels = computedPoints.length <= 18;
+let tlCount = 0;
+let qlCount = 0;
+let lastTokLblX = -Infinity;
+let lastQuotaLblX = -Infinity;
+for(let i = 0;i < tokPts.length;i++){
+const p = tokPts[i];
+if(!showAllTopLabels && p.x - lastTokLblX < 36 && i !== tokPts.length - 1)continue;
+lastTokLblX = p.x;
+let lblEl = tokLabelPool[tlCount];
+if(!lblEl){
+lblEl = document.createElementNS(SVG_NS,'text');
+lblEl.setAttribute('class','trend-point-label is-tokens text-mono');
+tokLabelPool.push(lblEl);
 }
-patchAttr(endTokLabelEl,'hidden',false);
-patchAttr(endTokLabelEl,'x',lastPt.x.toFixed(1));
-patchAttr(endTokLabelEl,'y',tokLblY.toFixed(1));
-patchAttr(endTokLabelEl,'text-anchor',anchor);
-patchText(endTokLabelEl,formatTokensPrecise(lastPt.cumTokens));
-patchAttr(endQuotaLabelEl,'hidden',false);
-patchAttr(endQuotaLabelEl,'x',lastPt.x.toFixed(1));
-patchAttr(endQuotaLabelEl,'y',qLblY.toFixed(1));
-patchAttr(endQuotaLabelEl,'text-anchor',anchor);
-patchText(endQuotaLabelEl,formatPctNumber(lastPt.cumQuotaPct,{withSymbol: true}));
-} else{
+const anchor = p.x < leftX + 26 ? 'start' : p.x > rightX - 26 ? 'end' : 'middle';
+patchAttr(lblEl,'x',p.x.toFixed(1));
+patchAttr(lblEl,'y','11');
+patchAttr(lblEl,'text-anchor',anchor);
+patchText(lblEl,formatTokensPrecise(p.plotTokens));
+if(tokLabelsGroup.children[tlCount]!== lblEl){
+tokLabelsGroup.insertBefore(lblEl,tokLabelsGroup.children[tlCount]|| null);
+}
+tlCount += 1;
+}
+for(let i = 0;i < coveredPts.length;i++){
+const p = coveredPts[i];
+if(!showAllTopLabels && p.x - lastQuotaLblX < 36 && i !== coveredPts.length - 1)continue;
+lastQuotaLblX = p.x;
+let lblEl = quotaLabelPool[qlCount];
+if(!lblEl){
+lblEl = document.createElementNS(SVG_NS,'text');
+lblEl.setAttribute('class','trend-point-label is-quota text-mono');
+quotaLabelPool.push(lblEl);
+}
+const anchor = p.x < leftX + 26 ? 'start' : p.x > rightX - 26 ? 'end' : 'middle';
+patchAttr(lblEl,'x',p.x.toFixed(1));
+patchAttr(lblEl,'y','23');
+patchAttr(lblEl,'text-anchor',anchor);
+patchText(lblEl,formatPctNumber(p.plotQuota,{withSymbol: true}));
+if(quotaLabelsGroup.children[qlCount]!== lblEl){
+quotaLabelsGroup.insertBefore(lblEl,quotaLabelsGroup.children[qlCount]|| null);
+}
+qlCount += 1;
+}
+while(tokLabelsGroup.children.length > tlCount)tokLabelsGroup.removeChild(tokLabelsGroup.lastChild);
+while(quotaLabelsGroup.children.length > qlCount)quotaLabelsGroup.removeChild(quotaLabelsGroup.lastChild);
 patchAttr(endTokLabelEl,'hidden',true);
 patchAttr(endQuotaLabelEl,'hidden',true);
-}
 
 const tickIndices = computeAxisTickIndices(slots);
 tickElsByIdx = new Map();
@@ -55544,15 +55419,17 @@ renderFromState(lastInputState);
 }
 }
 function refreshLabels(){
+const isCumMode = ratioMode === 'cumulative';
 patchText(titleSpan,t('cons.cumTitle'));
-patchText(legTokLabelEl,t('cons.cumLegTokens'));
+patchText(legTokLabelEl,isCumMode ? t('cons.cumLegTokens'): t('cons.trendMetricTokens'));
 patchText(legQuotaLabelEl,t('cons.cumLegQuota'));
 patchText(legRatioLabelEl,t('cons.cumLegRatio'));
-patchText(tipTokK,t('cons.cumLegTokens'));
+patchText(tipTokK,isCumMode ? t('cons.cumLegTokens'): t('cons.trendMetricTokens'));
 patchText(tipQuotaK,t('cons.cumLegQuota'));
 patchText(tipCumRatioK,t('cons.cumTipCumRatio'));
 patchText(tipSlotRatioK,t('cons.cumTipSlotRatio'));
 patchText(emptyEl,t('cons.quotaEffNoHistory'));
+patchText(ratioToggleBtn,t('cons.trendMetricTokPerPct'));
 patchAttr(winSwitch.el,'aria-label',t('settings.account.trendWinAria'));
 patchAttr(ratioModeSwitch.el,'aria-label',t('cons.cumRatioModeAria'));
 winSwitch.setProps({modelValue: selectedWinKey || 'weekly',options: getWindowOptions()});
@@ -55575,6 +55452,8 @@ lastInputState = null;
 }
 return{
 el: panelEl,
+modeSwitchEl: ratioModeSwitch.el,
+ratioToggleBtn,
 update,
 setEfficiencySelection,
 refreshLabels,
@@ -55582,6 +55461,465 @@ destroy,
 };
 }
 return { createCumulativeQuotaCard };
+})();
+
+// --- src/components/widgets/UsageTrendCard.js ---
+const { createUsageTrendCard } = (() => {
+function getHeatmapModeOptions(includeAll = true){
+const opts =[
+{value: 'day',label: t('cons.hmModeDay')},
+{value: 'week',label: t('cons.hmModeWeek')},
+{value: 'month',label: t('cons.hmModeMonth')},
+];
+if(includeAll){
+opts.push({value: 'all',label: t('cons.hmModeAll')});
+}
+return opts;
+}
+function getMetricModeOptions(){
+return[
+{value: 'tokens',label: t('cons.trendMetricTokens')},
+{value: 'usdPerPct',label: t('cons.trendMetricUsdPerPct')},
+{value: 'tokensPerPct',label: t('cons.trendMetricTokPerPct')},
+];
+}
+function getEfficiencyWindowOptions(){
+return[
+{value: 'weekly',label: t('settings.account.winWeekly')},
+{value: '5h',label: t('settings.account.win5h')},
+];
+}
+function hasValidWinEfficiency(win){
+return Boolean(win &&(win.usdPerPct != null || win.tokensPerPct != null));
+}
+function checkHasSlotEfficiency(slots,poolKey,winKey){
+if(!Array.isArray(slots)|| slots.length === 0)return false;
+for(let i = 0;i < slots.length;i++){
+const pools = slots[i]?.quotaEfficiency?.pools;
+if(!pools || typeof pools !== 'object')continue;
+const pObj = poolKey && pools[poolKey]? pools[poolKey]: pools[Object.keys(pools)[0]];
+if(!pObj)continue;
+const wObj = winKey === '5h' ? pObj.win5h || pObj.winWeekly : pObj.winWeekly || pObj.win5h;
+if(wObj &&(wObj.usdPerPct != null || wObj.tokensPerPct != null)){
+return true;
+}
+}
+return false;
+}
+function createUsageTrendCard({
+initialRangeBadgeText = '',
+initialHintText = '',
+includeHeatmapAll = true,
+onSelectSlot = null,
+onSelectionChange = null,
+} ={}){
+let heatmapViewMode = 'day';
+let valueMode = 'tokens';
+let selectedEffPoolKey = '';
+let selectedEffWindow = '';
+let userSelectedEffWindow = false;
+let lastRenderState = null;
+const trendTitleSpan = h('span',{text: t('cons.trendTitle')});
+const trendRangeBadge = h('span',{className: 'cons-badge',text: initialRangeBadgeText});
+const trendGranularityHint = h('span',{
+className: 'cons-trend-hint text-muted text-mono cons-hover-hint',
+text: initialHintText,
+});
+const metricSwitch = SegmentedControl({
+ariaLabel: t('cons.trendMetricAria'),
+modelValue: valueMode,
+options: getMetricModeOptions(),
+onUpdateModelValue:(nextMode)=>{
+if(!['tokens','usdPerPct','tokensPerPct'].includes(nextMode))return;
+valueMode = nextMode;
+metricSwitch.setValue(nextMode);
+if(lastRenderState){
+syncChartAndEfficiency(lastRenderState);
+}
+},
+});
+metricSwitch.el.classList.add('cons-trend-metric-switch');
+patchAttr(metricSwitch.el,'hidden',true);
+const heatmapModeSwitch = SegmentedControl({
+ariaLabel: t('cons.hmModeAria'),
+modelValue: heatmapViewMode,
+options: getHeatmapModeOptions(includeHeatmapAll),
+onUpdateModelValue:(nextMode)=>{
+if(!['day','week','month','all'].includes(nextMode))return;
+heatmapViewMode = nextMode;
+heatmapModeSwitch.setValue(nextMode);
+trendChart.setHeatmapMode(nextMode);
+},
+});
+heatmapModeSwitch.el.classList.add('cons-hm-mode-switch');
+patchAttr(heatmapModeSwitch.el,'hidden',true);
+const trendChart = createTrendAreaChart({onSelectSlot});
+const overlayChart = createCumulativeQuotaCard({
+initialRangeBadgeText,
+embedded: true,
+});
+patchAttr(overlayChart.modeSwitchEl,'hidden',true);
+patchAttr(overlayChart.ratioToggleBtn,'hidden',true);
+
+const effTitleEl = h('span',{
+className: 'cons-quota-eff-title',
+text: t('cons.quotaEffTitle'),
+});
+const effMetaBadge = h('span',{
+className: 'cons-badge text-mono',
+text: '',
+hidden: true,
+});
+const effPoolSelect = CustomSelect({
+className: 'cons-cycle-pool-select cons-quota-eff-pool-select',
+modelValue: '',
+options:[],
+onUpdateModelValue:(val)=>{
+selectedEffPoolKey = String(val || '');
+onSelectionChange?.({poolKey: selectedEffPoolKey,winKey: selectedEffWindow});
+if(lastRenderState){
+syncChartAndEfficiency(lastRenderState);
+}
+},
+});
+patchAttr(effPoolSelect.el,'hidden',true);
+const effWinSwitch = SegmentedControl({
+ariaLabel: t('settings.account.trendWinAria'),
+modelValue: 'weekly',
+options: getEfficiencyWindowOptions(),
+onUpdateModelValue:(val)=>{
+selectedEffWindow = val === '5h' ? '5h' : 'weekly';
+userSelectedEffWindow = true;
+effWinSwitch.setValue(selectedEffWindow);
+onSelectionChange?.({poolKey: selectedEffPoolKey,winKey: selectedEffWindow});
+if(lastRenderState){
+syncChartAndEfficiency(lastRenderState);
+}
+},
+});
+effWinSwitch.el.classList.add('cons-hm-mode-switch');
+const usdLabelEl = h('span',{
+className: 'text-muted cons-matrix-text',
+text: t('cons.quotaEffUsdPerPct'),
+});
+const usdHeroEl = h('strong',{className: 'cons-hero-num text-mono',text: '--'});
+const usdSecEl = h('span',{className: 'text-muted text-mono cons-matrix-text',text: '',hidden: true});
+const usdSubEl = h('span',{className: 'text-muted text-mono cons-quota-eff-sub',text: ''});
+const tokLabelEl = h('span',{
+className: 'text-muted cons-matrix-text',
+text: t('cons.quotaEffTokPerPct'),
+});
+const tokHeroEl = h('strong',{className: 'cons-hero-num text-mono',text: '--'});
+const tokSubEl = h('span',{className: 'text-muted text-mono cons-quota-eff-sub',text: ''});
+const effSectionEl = h('div',{className: 'cons-quota-eff-section',hidden: true},[
+h('div',{className: 'cons-quota-eff-head'},[
+h('div',{className: 'cons-quota-eff-head-left'},[effTitleEl,effMetaBadge]),
+h('div',{className: 'cons-quota-eff-head-right'},[effPoolSelect.el,effWinSwitch.el]),
+]),
+h('div',{className: 'cons-quota-eff-grid'},[
+h('div',{className: 'cons-col'},[
+usdLabelEl,
+h('div',{className: 'cons-baseline'},[usdHeroEl,usdSecEl]),
+usdSubEl,
+]),
+h('div',{className: 'cons-col'},[
+tokLabelEl,
+h('div',{className: 'cons-baseline'},[tokHeroEl]),
+tokSubEl,
+]),
+]),
+]);
+const panelEl = h('section',{className: 'panel'},[
+h('div',{className: 'panel-header cons-trend-head'},[
+h('span',{className: 'panel-title'},[trendTitleSpan,trendRangeBadge]),
+h('div',{className: 'cons-trend-head-right'},[
+overlayChart.modeSwitchEl,
+overlayChart.ratioToggleBtn,
+metricSwitch.el,
+trendGranularityHint,
+heatmapModeSwitch.el,
+]),
+]),
+overlayChart.el,
+trendChart.el,
+effSectionEl,
+]);
+function syncChartAndEfficiency(state){
+const{
+enrichedTrendSeries,
+rawTrendSeries,
+buildTrendModelSegments,
+quotaEfficiency,
+displayCurrency,
+fxStatus,
+locale,
+hasUsage,
+} = state;
+const firstTrendSlot = rawTrendSeries[0]|| null;
+const isMinuteTrend = firstTrendSlot?.granularity === 'minute';
+const isHourlyTrend =
+!isMinuteTrend &&
+(firstTrendSlot?.granularity === 'hour' ||
+(firstTrendSlot?.label || '').includes(':'));
+const isHeatmapTrend =
+!isMinuteTrend && !isHourlyTrend && rawTrendSeries.length > HEATMAP_DAYS_THRESHOLD;
+const pools = Array.isArray(quotaEfficiency?.pools)? quotaEfficiency.pools :[];
+const showEffSection = pools.length > 0 || Boolean(hasUsage);
+patchAttr(effSectionEl,'hidden',!showEffSection);
+if(pools.length > 0){
+const matchedPool =
+pools.find((p)=> p.poolKey === selectedEffPoolKey)||
+pools.find((p)=> p.poolKey === quotaEfficiency?.defaultPool)||
+pools[0];
+selectedEffPoolKey = matchedPool?.poolKey || '';
+const showPoolSelect = pools.length > 1;
+if(showPoolSelect){
+effPoolSelect.setProps({
+modelValue: selectedEffPoolKey,
+options: pools.map((p)=>({
+value: p.poolKey,
+label: formatQuotaPoolLabel(p.poolLabel || p.poolKey),
+})),
+});
+patchAttr(effPoolSelect.el,'hidden',false);
+} else{
+effPoolSelect.close?.();
+patchAttr(effPoolSelect.el,'hidden',true);
+}
+const has5h = Boolean(matchedPool?.win5h);
+const hasWk = Boolean(matchedPool?.winWeekly);
+if(!userSelectedEffWindow ||(selectedEffWindow === '5h' && !has5h && hasWk)||(selectedEffWindow === 'weekly' && !hasWk && has5h)){
+const preferred =
+quotaEfficiency?.defaultWindow === '5h' || quotaEfficiency?.defaultWindow === 'weekly'
+? quotaEfficiency.defaultWindow
+: 'weekly';
+if(preferred === '5h' &&(has5h || !hasWk))selectedEffWindow = '5h';
+else if(preferred === 'weekly' &&(hasWk || !has5h))selectedEffWindow = 'weekly';
+else selectedEffWindow = hasWk ? 'weekly' : '5h';
+}
+effWinSwitch.setProps({
+modelValue: selectedEffWindow,
+options: getEfficiencyWindowOptions(),
+});
+patchAttr(effWinSwitch.el,'hidden',!has5h && !hasWk);
+const activeWinObj =
+selectedEffWindow === '5h'
+? matchedPool?.win5h || null
+: matchedPool?.winWeekly || null;
+const winValid = hasValidWinEfficiency(activeWinObj);
+const winLabel = t(
+selectedEffWindow === '5h' ? 'settings.account.win5h' : 'settings.account.winWeekly'
+);
+if(activeWinObj && Number(activeWinObj.consumedPct)> 0){
+const baseMeta = t('cons.quotaEffConsumedMeta',{
+win: winLabel,
+pct: formatPctNumber(activeWinObj.consumedPct,{withSymbol: true}),
+});
+const covPct = Math.round(Number(activeWinObj.coverageRatio || 0)* 100);
+const fullMeta =
+covPct > 0 && covPct < 98
+? `${baseMeta} · ${t('cons.quotaEffCoverageMeta',{pct: `${covPct}%`})}`
+: baseMeta;
+patchText(effMetaBadge,fullMeta);
+patchAttr(effMetaBadge,'hidden',false);
+} else{
+patchAttr(effMetaBadge,'hidden',true);
+}
+if(winValid && activeWinObj.usdPerPct != null){
+patchText(
+usdHeroEl,
+formatUsd(activeWinObj.usdPerPct,{precise: activeWinObj.usdPerPct < 1})
+);
+const secUsd = formatSecondaryCostApprox(activeWinObj.usdPerPct,{
+displayCurrency,
+locale,
+fxStatus,
+});
+patchText(usdSecEl,secUsd);
+patchAttr(usdSecEl,'hidden',!secUsd);
+const fullUsdStr =
+activeWinObj.eqFullUsd != null ? formatUsd(activeWinObj.eqFullUsd): '--';
+const matchedUsdStr = formatUsd(activeWinObj.matchedCostUsd,{
+precise: activeWinObj.matchedCostUsd > 0 && activeWinObj.matchedCostUsd < 0.1,
+});
+patchText(
+usdSubEl,
+t('cons.quotaEffUsdSub',{full: fullUsdStr,cost: matchedUsdStr})
+);
+} else{
+patchText(usdHeroEl,'--');
+patchAttr(usdSecEl,'hidden',true);
+patchText(usdSubEl,t('cons.quotaEffInsufficient'));
+}
+if(winValid && activeWinObj.tokensPerPct != null){
+patchText(tokHeroEl,formatTokensPrecise(activeWinObj.tokensPerPct));
+const fullTokStr =
+activeWinObj.eqFullTokens != null
+? formatTokensPrecise(activeWinObj.eqFullTokens)
+: '--';
+patchText(
+tokSubEl,
+t('cons.quotaEffTokSub',{full: fullTokStr})
+);
+} else{
+patchText(tokHeroEl,'--');
+patchText(tokSubEl,t('cons.quotaEffInsufficient'));
+}
+} else if(showEffSection){
+selectedEffPoolKey = '';
+selectedEffWindow = selectedEffWindow || 'weekly';
+effPoolSelect.close?.();
+patchAttr(effPoolSelect.el,'hidden',true);
+patchAttr(effWinSwitch.el,'hidden',true);
+patchAttr(effMetaBadge,'hidden',true);
+patchText(usdHeroEl,'--');
+patchAttr(usdSecEl,'hidden',true);
+patchText(usdSubEl,t('cons.quotaEffNoHistory'));
+patchText(tokHeroEl,'--');
+patchText(tokSubEl,t('cons.quotaEffNoHistory'));
+}
+const hasSlotEff =
+!isHeatmapTrend &&
+checkHasSlotEfficiency(rawTrendSeries,selectedEffPoolKey,selectedEffWindow);
+const useUnifiedOverlay = hasSlotEff && pools.length > 0;
+patchAttr(overlayChart.el,'hidden',!useUnifiedOverlay);
+patchAttr(overlayChart.modeSwitchEl,'hidden',!useUnifiedOverlay);
+patchAttr(overlayChart.ratioToggleBtn,'hidden',!useUnifiedOverlay);
+patchAttr(trendChart.el,'hidden',useUnifiedOverlay);
+patchAttr(metricSwitch.el,'hidden',useUnifiedOverlay || !hasSlotEff);
+if(!hasSlotEff && valueMode !== 'tokens'){
+valueMode = 'tokens';
+}
+metricSwitch.setProps({
+modelValue: valueMode,
+options: getMetricModeOptions(),
+});
+if(useUnifiedOverlay){
+overlayChart.setEfficiencySelection({
+poolKey: selectedEffPoolKey,
+winKey: selectedEffWindow,
+});
+overlayChart.update({
+rangeBadgeText: trendRangeBadge.textContent || '',
+rawTrendSeries,
+quotaEfficiency,
+});
+} else{
+trendChart.update(enrichedTrendSeries,{
+heatmapMode: heatmapViewMode,
+buildModelSegments: buildTrendModelSegments,
+valueMode: isHeatmapTrend ? 'tokens' : valueMode,
+efficiencyPoolKey: selectedEffPoolKey,
+efficiencyWindow: selectedEffWindow,
+});
+}
+}
+function update({
+rangeBadgeText = '',
+rawTrendSeries =[],
+enrichedTrendSeries =[],
+buildTrendModelSegments = null,
+quotaEfficiency = null,
+displayCurrency = 'auto',
+fxStatus = null,
+locale = 'zh-CN',
+hasUsage = false,
+} ={}){
+patchText(trendRangeBadge,rangeBadgeText);
+const firstTrendSlot = rawTrendSeries[0]|| null;
+const isMinuteTrend = firstTrendSlot?.granularity === 'minute';
+const isHourlyTrend =
+!isMinuteTrend &&
+(firstTrendSlot?.granularity === 'hour' ||
+(firstTrendSlot?.label || '').includes(':'));
+const isHeatmapTrend =
+!isMinuteTrend && !isHourlyTrend && rawTrendSeries.length > HEATMAP_DAYS_THRESHOLD;
+patchAttr(trendGranularityHint,'hidden',isHeatmapTrend);
+patchAttr(heatmapModeSwitch.el,'hidden',!isHeatmapTrend);
+if(!isHeatmapTrend){
+patchText(
+trendGranularityHint,
+isMinuteTrend
+? t('cons.trendPointsHintMinute',{
+minutes: Math.max(1,Number(firstTrendSlot?.stepMinutes)|| 5),
+points: rawTrendSeries.length || 0,
+})
+: isHourlyTrend
+? t('cons.trendPointsHintHourly',{points: rawTrendSeries.length || 0})
+: t('cons.trendPointsHintDaily',{points: rawTrendSeries.length || 0})
+);
+} else{
+heatmapModeSwitch.setValue(heatmapViewMode);
+}
+lastRenderState ={
+rawTrendSeries,
+enrichedTrendSeries,
+buildTrendModelSegments,
+quotaEfficiency,
+displayCurrency,
+fxStatus,
+locale,
+hasUsage,
+};
+syncChartAndEfficiency(lastRenderState);
+}
+function refreshLabels(){
+patchText(trendTitleSpan,t('cons.trendTitle'));
+patchText(effTitleEl,t('cons.quotaEffTitle'));
+patchText(usdLabelEl,t('cons.quotaEffUsdPerPct'));
+patchText(tokLabelEl,t('cons.quotaEffTokPerPct'));
+patchAttr(metricSwitch.el,'aria-label',t('cons.trendMetricAria'));
+patchAttr(heatmapModeSwitch.el,'aria-label',t('cons.hmModeAria'));
+patchAttr(effWinSwitch.el,'aria-label',t('settings.account.trendWinAria'));
+heatmapModeSwitch.setProps({
+modelValue: heatmapViewMode,
+options: getHeatmapModeOptions(includeHeatmapAll),
+});
+metricSwitch.setProps({
+modelValue: valueMode,
+options: getMetricModeOptions(),
+});
+effWinSwitch.setProps({
+modelValue: selectedEffWindow || 'weekly',
+options: getEfficiencyWindowOptions(),
+});
+overlayChart.refreshLabels();
+}
+function destroy(){
+overlayChart.destroy();
+trendChart.destroy();
+metricSwitch.destroy?.();
+heatmapModeSwitch.destroy?.();
+effPoolSelect.destroy?.();
+effWinSwitch.destroy?.();
+lastRenderState = null;
+}
+function setEfficiencySelection({poolKey,winKey} ={}){
+let changed = false;
+if(poolKey && poolKey !== selectedEffPoolKey){
+selectedEffPoolKey = poolKey;
+changed = true;
+}
+if(winKey &&(winKey === '5h' || winKey === 'weekly')&& winKey !== selectedEffWindow){
+selectedEffWindow = winKey;
+userSelectedEffWindow = true;
+changed = true;
+}
+if(changed && lastRenderState){
+syncChartAndEfficiency(lastRenderState);
+}
+}
+return{
+el: panelEl,
+trendChart,
+heatmapModeSwitch,
+update,
+setEfficiencySelection,
+refreshLabels,
+destroy,
+};
+}
+return { createUsageTrendCard };
 })();
 
 // --- src/components/settings/structurePreviewMock.js ---
@@ -73287,15 +73625,10 @@ customEndMs: maxMs,
 });
 }
 
-const cumulativeQuotaCard = createCumulativeQuotaCard({
-initialRangeBadgeText: t('cons.allTime'),
-onSelectionChange:(sel)=> usageTrendCard.setEfficiencySelection(sel),
-});
 const usageTrendCard = createUsageTrendCard({
 initialRangeBadgeText: t('cons.allTime'),
 initialHintText: t('cons.trendPointsHintHourly',{points: 0}),
 includeHeatmapAll: true,
-onSelectionChange:(sel)=> cumulativeQuotaCard.setEfficiencySelection(sel),
 onSelectSlot:(slot)=>{
 if(slot && Number(slot.startMs)> 0 && Number(slot.endMs)> Number(slot.startMs)){
 drillDownToTimeRange(slot.startMs,slot.endMs);
@@ -73339,7 +73672,6 @@ className: 'cons-content-stack',
 [
 overviewPanel,
 trendPanel,
-cumulativeQuotaCard.el,
 rankingPanel,
 sourcesPanel,
 monthlyPanel,
@@ -73596,11 +73928,6 @@ fxStatus: slice.fxStatus,
 locale: i18nStore.getState().locale,
 hasUsage: totalTokens > 0 || Number(acct.calls || 0)> 0,
 });
-cumulativeQuotaCard.update({
-rangeBadgeText,
-rawTrendSeries,
-quotaEfficiency: cons.quotaEfficiency || null,
-});
 ranking.render(model,{slice,activePoolFilter,totalTokens,costUsd});
 breakdown.render(model,{monthlyYear,currentMonthIdx});
 viewScrollbar.refresh();
@@ -73680,7 +74007,6 @@ xlsx:{label: t('cons.exportXlsx'),title: t('cons.exportXlsxTip')},
 md:{label: t('cons.exportMd'),title: t('cons.exportMdTip')},
 });
 usageTrendCard.refreshLabels();
-cumulativeQuotaCard.refreshLabels();
 ranking.refreshLocale();
 breakdown.refreshLocale();
 safetyMonitorCard.refs.refreshLabels();
@@ -73712,7 +74038,6 @@ unsubI18n();
 consExportMenu.destroy();
 cyclePoolSelect.destroy();
 usageTrendCard.destroy();
-cumulativeQuotaCard.destroy();
 timeFilterSwitch.destroy();
 startPicker.destroy();
 endPicker.destroy();
@@ -75718,6 +76043,170 @@ const capsulePanel = h('section',{className: 'panel dash-capsule-panel'},[
 h('div',{className: 'dash-capsule-row'},[multiBtn,capsuleSlotsStrip]),
 ]);
 
+function resolveRecentTaskStatus(conv){
+const rawStatus = String(conv?.status || '').toUpperCase();
+if(conv?.isRunning || rawStatus === 'CASCADE_RUN_STATUS_RUNNING'){
+return{key: 'running',label: t('dash.recentStatusRunning')};
+}
+if(rawStatus.includes('WAITING')){
+return{key: 'waiting',label: t('dash.recentStatusWaiting')};
+}
+if(rawStatus.includes('ERROR')|| rawStatus.includes('FAILED')){
+return{key: 'error',label: t('dash.recentStatusError')};
+}
+if(rawStatus.includes('CANCEL')){
+return{key: 'cancelled',label: t('dash.recentStatusCancelled')};
+}
+return{key: 'idle',label: t('dash.recentStatusIdle')};
+}
+const recentTasksTitleEl = h('span',{
+className: 'panel-title',
+text: t('dash.recentTasksTitle'),
+});
+const recentTasksMetaEl = h('span',{
+className: 'panel-meta',
+text: t('dash.recentTasksMeta'),
+});
+const recentSshBadge = h('span',{
+className: 'endpoint-ssh-badge',
+hidden: true,
+text: 'SSH',
+});
+const recentRefreshBtn = h(
+'button',
+{
+type: 'button',
+className: 'icon-btn',
+'aria-label': t('header.ariaRefresh'),
+onClick:()=> fetchTelemetry({force: true}),
+},
+[createSvgIcon('refresh',{size: 13})]
+);
+const recentTasksEmptyEl = h('div',{
+className: 'dash-recent-empty text-muted',
+text: t('dash.recentTasksEmpty'),
+hidden: true,
+});
+const recentTasksListEl = h('div',{className: 'dash-recent-list'});
+const recentTasksPanel = h('section',{className: 'panel dash-recent-panel'},[
+h('div',{className: 'panel-header dash-recent-head'},[
+h('div',{className: 'dash-recent-head-left'},[recentTasksTitleEl,recentTasksMetaEl]),
+h('div',{className: 'dash-recent-head-right'},[recentSshBadge,recentRefreshBtn]),
+]),
+recentTasksEmptyEl,
+recentTasksListEl,
+]);
+function renderRecentTasksSection(telemetry){
+const telSt = telemetryStore.getState();
+const ep = telemetry?.endpoint;
+const isRemoteEndpoint = Boolean(ep?.isRemote);
+patchAttr(recentSshBadge,'hidden',!isRemoteEndpoint);
+if(isRemoteEndpoint){
+const epLabel = String(ep?.label || 'SSH').trim();
+patchAttr(recentSshBadge,'title',epLabel && epLabel !== 'SSH' ? `SSH · ${epLabel}` : 'SSH');
+}
+const isSyncing = telSt.syncState === 'syncing';
+patchClasses(recentRefreshBtn,{'is-spinning': isSyncing});
+patchAttr(recentRefreshBtn,'disabled',isSyncing);
+const convs = Array.isArray(telemetry?.conversations)? telemetry.conversations :[];
+const sorted =[...convs]
+.filter((c)=> c && c.cascadeId)
+.sort((a,b)=>{
+const tA = Number(a.lastModifiedMs || Date.parse(a.lastModifiedTime || '')|| 0);
+const tB = Number(b.lastModifiedMs || Date.parse(b.lastModifiedTime || '')|| 0);
+return tB - tA;
+})
+.slice(0,5);
+patchAttr(recentTasksEmptyEl,'hidden',sorted.length > 0);
+recentTasksListEl.textContent = '';
+const activeCidKey = String(
+telSt.selectedConversationId ||
+telemetry?.activeConversation?.cascadeId ||
+''
+)
+.trim()
+.toLowerCase();
+for(const conv of sorted){
+const cid = String(conv.cascadeId || '').trim();
+const cidLower = cid.toLowerCase();
+const isActive = Boolean(activeCidKey && cidLower === activeCidKey);
+const statusInfo = resolveRecentTaskStatus(conv);
+const title = String(conv.title || cid.slice(0,8)|| '—').trim();
+const totalTokens = Math.max(0,Number(conv.totalTokens ?? 0));
+const stepCalls = Math.max(
+0,
+Number(conv.stepCalls ?? conv.totalStepCount ?? conv.stepCount ?? 0)
+);
+const tokSpeed =
+conv.latestTokPerSec != null && Number(conv.latestTokPerSec)> 0
+? t('dash.recentStatSpeed',{speed: Number(conv.latestTokPerSec).toFixed(1)})
+: '-- tok/s';
+const cachePct =
+conv.cacheHitPct != null
+? formatPctNumber(conv.cacheHitPct,{withSymbol: true})
+: '--%';
+const costText =
+conv.sessionCostUsd != null ? formatUsd(conv.sessionCostUsd): '--';
+const rowBtn = h(
+'button',
+{
+type: 'button',
+className: `dash-recent-row${isActive ? ' is-active' : ''}${
+statusInfo.key === 'running' ? ' is-running' : ''
+}`,
+'data-cascade-id': cid,
+title,
+onClick:()=>{
+uiStore.setState({selectedAgentScope: 'all',ctxInspectorAgentId: 'auto'});
+void selectConversation(cid);
+void switchHostConversation(cid).then((res)=>{
+if(res && res.ok === false && res.reason === 'no_devtools_ports'){
+showUiToast({
+message: t('dash.hostSwitchNoDebugPort'),
+tone: 'warn',
+durationMs: 4200,
+});
+}
+});
+},
+},
+[
+h('div',{className: 'dash-recent-row-top'},[
+h('span',{className: `dash-recent-dot is-${statusInfo.key}`}),
+h('span',{className: 'dash-recent-title',text: title}),
+h('span',{
+className: `dash-recent-status is-${statusInfo.key}`,
+text: statusInfo.label,
+}),
+]),
+h('div',{className: 'dash-recent-metrics text-mono'},[
+h('span',{
+className: 'dash-recent-metric',
+text: t('dash.recentStatTokens',{tokens: formatTokensPrecise(totalTokens)}),
+}),
+h('span',{
+className: 'dash-recent-metric',
+text: t('dash.recentStatTurns',{calls: stepCalls}),
+}),
+h('span',{
+className: 'dash-recent-metric',
+text: tokSpeed,
+}),
+h('span',{
+className: 'dash-recent-metric',
+text: t('dash.recentStatCache',{pct: cachePct}),
+}),
+h('span',{
+className: 'dash-recent-metric is-cost',
+text: costText,
+}),
+]),
+]
+);
+recentTasksListEl.appendChild(rowBtn);
+}
+}
+
 let draftStartMs = telemetryStore.getState().customStartMs;
 let draftEndMs = telemetryStore.getState().customEndMs;
 let hasUncommittedCustomDraft = false;
@@ -75991,15 +76480,10 @@ customRangeBar,
 unifiedMatrixEl,
 overviewSegBar.el,
 ]);
-const cumulativeQuotaCard = createCumulativeQuotaCard({
-initialRangeBadgeText: t('cons.rangeCustom'),
-onSelectionChange:(sel)=> usageTrendCard.setEfficiencySelection(sel),
-});
 const usageTrendCard = createUsageTrendCard({
 initialRangeBadgeText: t('cons.rangeCustom'),
 initialHintText: t('cons.trendPointsHintDaily',{points: 0}),
 includeHeatmapAll: true,
-onSelectionChange:(sel)=> cumulativeQuotaCard.setEfficiencySelection(sel),
 onSelectSlot:(slot)=>{
 if(slot && Number(slot.startMs)> 0 && Number(slot.endMs)> Number(slot.startMs)){
 const minMs = floorToStartOfMinuteMs(slot.startMs);
@@ -76516,19 +77000,44 @@ tasksListEl.insertBefore(target,current);
 }
 viewScrollbar.refresh();
 }
+const bottomPillNav = TopLongPillNav({
+modelValue: uiStore.getState().activeView,
+items: getViewTabs(),
+onUpdateModelValue:(nextView)=>{
+uiStore.setState({activeView: nextView});
+},
+});
+const bottomNavPanel = h('div',{className: 'dash-bottom-nav-wrap'},[bottomPillNav.el]);
+function syncBottomNavTabs(telemetry){
+const uiSt = uiStore.getState();
+const{scopedConv} = resolveScopedConversation(
+telemetry,
+'all',
+uiSt.ctxInspectorAgentId
+);
+const stepCount = scopedConv?.stepCount ?? 0;
+bottomPillNav.setProps({
+modelValue: uiSt.activeView,
+items: getViewTabs().map((tabItem)=>
+tabItem.value === 'steps'
+?{...tabItem,badge: stepCount > 0 ? stepCount : ''}
+: tabItem
+),
+});
+}
 
 const scrollInner = h('div',{className: 'dash-content-stack'},[
-capsulePanel,
+recentTasksPanel,
 overviewPanel,
 trendPanel,
-cumulativeQuotaCard.el,
 tasksSectionEl,
+bottomNavPanel,
 ]);
 const viewScrollbar = CustomScrollbar({
 contentEl: scrollInner,
 className: 'view-pane',
 });
-const rootEl = h('div',{className: 'dash-view-stage'},[viewScrollbar.el]);
+const rootEl = h('div',{className: 'dash-view-stage'},[capsulePanel,viewScrollbar.el]);
 let latestSlice = null;
 let isDirty = false;
 let prefetchedOnCurrentVisit = false;
@@ -76753,17 +77262,14 @@ fxStatus: telemetry?.fxStatus || null,
 locale: i18nStore.getState().locale,
 hasUsage: totalTokens > 0 || Number(acct.calls || 0)> 0,
 });
-cumulativeQuotaCard.update({
-rangeBadgeText,
-rawTrendSeries,
-quotaEfficiency: cons.quotaEfficiency || null,
-});
 }
 function renderAll(slice){
 if(!slice)return;
 renderCapsuleSection(slice.telemetry);
+renderRecentTasksSection(slice.telemetry);
 renderConsumptionSection(slice);
 renderTasksSection(slice);
+syncBottomNavTabs(slice.telemetry);
 viewScrollbar.refresh();
 }
 const unsubTelemetry = telemetryStore.subscribe(
@@ -76796,6 +77302,7 @@ void prefetchConsumptionPresets();
 }
 );
 const unsubView = uiStore.subscribe(getVisibleMonitorView,(activeView)=>{
+bottomPillNav.setValue(activeView);
 if(activeView !== 'dashboard'){
 prefetchedOnCurrentVisit = false;
 return;
@@ -76833,9 +77340,13 @@ xlsx:{label: t('cons.exportXlsx'),title: t('cons.exportXlsxTip')},
 md:{label: t('cons.exportMd'),title: t('cons.exportMdTip')},
 });
 usageTrendCard.refreshLabels();
-cumulativeQuotaCard.refreshLabels();
 patchText(tasksSectionTitleEl,t('dash.tasksSectionTitle'));
 patchText(tasksEmptyEl,t('dash.tasksEmpty'));
+patchText(recentTasksTitleEl,t('dash.recentTasksTitle'));
+patchText(recentTasksMetaEl,t('dash.recentTasksMeta'));
+patchText(recentTasksEmptyEl,t('dash.recentTasksEmpty'));
+patchAttr(recentRefreshBtn,'aria-label',t('header.ariaRefresh'));
+syncBottomNavTabs(latestSlice?.telemetry || telemetryStore.getState().telemetry);
 }
 const unsubI18n = i18nStore.subscribe(
 (st)=> st.locale,
@@ -76882,7 +77393,7 @@ taskCardInstances.clear();
 consExportMenu.destroy();
 cyclePoolSelect.destroy();
 usageTrendCard.destroy();
-cumulativeQuotaCard.destroy();
+bottomPillNav.destroy();
 timeFilterSwitch.destroy();
 startPicker.destroy();
 endPicker.destroy();
@@ -77314,29 +77825,14 @@ const bannerSlotEl = h('div',{className: 'app-bridge-banner-slot',hidden: true},
 globalBridgeNotice.el,
 ]);
 function syncGlobalBridgeBanner(){
-const activeView = uiStore.getState().activeView;
-const telemetry = telemetryStore.getState().telemetry;
-const settings = telemetry?.settings;
-const mountMode = settings
-? normalizeClientWindowMountMode(settings.windowMountMode,settings.enableWindowOverlay)
-: 'sidebar';
-const hasCtxOverrides = Boolean(
-isContextWindowFeatureActive(settings)&&
-settings?.contextWindowMainEnabled !== false &&
-settings?.modelContextWindows &&
-Object.keys(settings.modelContextWindows).length > 0
-);
-const shouldOfferGlobal =
-!isWindowOverlayMode()&&
-activeView !== 'settings' &&
-(mountMode !== 'sidebar' || hasCtxOverrides);
+
 globalBridgeNotice.refs.update({
-visible: shouldOfferGlobal,
-contextMode: mountMode === 'sidebar' && hasCtxOverrides,
-windowBridge: telemetry?.windowBridge || null,
-hostPlatform: telemetry?.hostPlatform || 'win32',
+visible: false,
+contextMode: false,
+windowBridge: telemetryStore.getState().telemetry?.windowBridge || null,
+hostPlatform: telemetryStore.getState().telemetry?.hostPlatform || 'win32',
 });
-patchAttr(bannerSlotEl,'hidden',globalBridgeNotice.el.hasAttribute('hidden'));
+patchAttr(bannerSlotEl,'hidden',true);
 }
 const viewMap ={
 dashboard: dashboardView.el,
@@ -77356,6 +77852,8 @@ const toastComponent = AppToast({onDismiss: dismissUiToast});
 const toastEl = toastComponent.el;
 const toastActionBtn = toastComponent.refs.toastActionBtn;
 const syncToastState =(toast)=> toastComponent.setProps({toast});
+const topDeckEl = h('div',{className: 'top-deck'},[sessionHeader.el,topPillNav.el]);
+patchAttr(topDeckEl,'hidden',uiStore.getState().activeView === 'dashboard');
 const shellEl = h(
 'main',
 {
@@ -77379,13 +77877,14 @@ void fetchTelemetry({force: true});
 return;
 }
 if(key === '/'){
+if(uiStore.getState().activeView === 'dashboard')return;
 e.preventDefault();
 sessionHeader.refs?.convSelect?.openAndFocusSearch?.();
 }
 },
 },
 [
-h('div',{className: 'top-deck'},[sessionHeader.el,topPillNav.el]),
+topDeckEl,
 bannerSlotEl,
 stageEl,
 toastEl,
@@ -77412,6 +77911,7 @@ const unsubUi = uiStore.subscribe(
 (st)=> st.activeView,
 (activeView)=>{
 topPillNav.setValue(activeView);
+patchAttr(topDeckEl,'hidden',activeView === 'dashboard');
 for(const[key,paneEl]of Object.entries(viewMap)){
 patchAttr(paneEl,'hidden',key !== activeView);
 }

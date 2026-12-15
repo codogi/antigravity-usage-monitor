@@ -58,7 +58,7 @@ import {
   recoverStagedGitFastForwardUpdate,
 } from '../updater/staged-apply.mjs';
 import { revealLocalExportFile, writeLocalExportFile } from './local-files.mjs';
-import { startDefaultWindowBridge } from '../bridge/controller.mjs';
+import { startDefaultWindowBridge, switchDefaultHostConversation } from '../bridge/controller.mjs';
 import { syncFxRates } from '../pricing/fx-rates.mjs';
 import { warmAccountPublicListCache } from '../accounts/actions.mjs';
 
@@ -134,6 +134,15 @@ export async function dispatchBridgeApiRequest(pathname, method, data, opts = un
     case 'settings':
       if (isPlainObject(data) && data.__bridgeAction === 'relaunch') {
         return executeBridgeRelaunchAction(data);
+      }
+      if (isPlainObject(data) && data.__bridgeAction === 'switch_conversation') {
+        const result = await switchDefaultHostConversation(data.cascadeId);
+        return {
+          status: 200,
+          contentType: 'application/json',
+          headers: { 'Cache-Control': 'no-store' },
+          body: JSON.stringify(result),
+        };
       }
       if (isPlainObject(data) && typeof data.__cliStatusLineAction === 'string') {
         return executeCliStatusLineAction(data.__cliStatusLineAction);
@@ -223,6 +232,15 @@ export async function dispatchBridgeApiRequest(pathname, method, data, opts = un
       return executePluginUpdateAction();
     case 'bridge_relaunch':
       return executeBridgeRelaunchAction(data);
+    case 'bridge_switch_conversation': {
+      const result = await switchDefaultHostConversation(data?.cascadeId);
+      return {
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Cache-Control': 'no-store' },
+        body: JSON.stringify(result),
+      };
+    }
     case 'session_migration_catalog':
       return executeSessionMigrationCatalogAction(data, opts);
     case 'session_migration_migrate':

@@ -27,6 +27,13 @@ export function postBridgeRelaunch(options, context) {
     context,
   });
 }
+export function postBridgeSwitchConversation(cascadeId, context) {
+  return callSidecarApiWithCompatibility('/api/bridge/switch-conversation', {
+    body: { cascadeId },
+    compatibilityBody: { cascadeId, __bridgeAction: 'switch_conversation' },
+    context,
+  });
+}
 export function requestQuotaReservationLog(context) {
   return callSidecarApiWithCompatibility('/api/quota-reservation/log', {
     method: 'GET',

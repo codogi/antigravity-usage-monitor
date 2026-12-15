@@ -60,20 +60,23 @@ import {
 } from '../domain/telemetrySelectors.js';
 import {
   fetchTaskStepsSnapshot,
+  fetchTelemetry,
   prefetchConsumptionPresets,
   selectConsumptionCyclePool,
   selectConsumptionTimeRange,
+  selectConversation,
+  switchHostConversation,
 } from '../store/telemetryActions.js';
 import { telemetryStore } from '../store/telemetryState.js';
-import { getVisibleMonitorView, uiStore } from '../store/uiStore.js';
+import { getViewTabs, getVisibleMonitorView, showUiToast, uiStore } from '../store/uiStore.js';
 import { ActionMenu } from '../components/ui/ActionMenu.js';
 import { CustomDateTimePicker } from '../components/ui/CustomDateTimePicker.js';
 import { CustomScrollbar } from '../components/ui/CustomScrollbar.js';
 import { CustomSelect } from '../components/ui/CustomSelect.js';
 import { createFourSegmentBar } from '../components/ui/FourSegmentBar.js';
 import { SegmentedControl } from '../components/ui/SegmentedControl.js';
+import { TopLongPillNav } from '../components/ui/TopLongPillNav.js';
 import { createUsageTrendCard } from '../components/widgets/UsageTrendCard.js';
-import { createCumulativeQuotaCard } from '../components/widgets/CumulativeQuotaCard.js';
 import {
   buildCapsuleSlotContext,
   createCapsuleSlotNode,
@@ -309,6 +312,181 @@ export const CustomDashboardView = defineComponent({
     const capsulePanel = h('section', { className: 'panel dash-capsule-panel' }, [
       h('div', { className: 'dash-capsule-row' }, [multiBtn, capsuleSlotsStrip]),
     ]);
+
+    // =========================================================================
+    // 1.5. Recent 5 Tasks Switcher (Replaces top dropdown; syncs left host pane)
+    // =========================================================================
+    function resolveRecentTaskStatus(conv) {
+      const rawStatus = String(conv?.status || '').toUpperCase();
+      if (conv?.isRunning || rawStatus === 'CASCADE_RUN_STATUS_RUNNING') {
+        return { key: 'running', label: t('dash.recentStatusRunning') };
+      }
+      if (rawStatus.includes('WAITING')) {
+        return { key: 'waiting', label: t('dash.recentStatusWaiting') };
+      }
+      if (rawStatus.includes('ERROR') || rawStatus.includes('FAILED')) {
+        return { key: 'error', label: t('dash.recentStatusError') };
+      }
+      if (rawStatus.includes('CANCEL')) {
+        return { key: 'cancelled', label: t('dash.recentStatusCancelled') };
+      }
+      return { key: 'idle', label: t('dash.recentStatusIdle') };
+    }
+
+    const recentTasksTitleEl = h('span', {
+      className: 'panel-title',
+      text: t('dash.recentTasksTitle'),
+    });
+    const recentTasksMetaEl = h('span', {
+      className: 'panel-meta',
+      text: t('dash.recentTasksMeta'),
+    });
+    const recentSshBadge = h('span', {
+      className: 'endpoint-ssh-badge',
+      hidden: true,
+      text: 'SSH',
+    });
+    const recentRefreshBtn = h(
+      'button',
+      {
+        type: 'button',
+        className: 'icon-btn',
+        'aria-label': t('header.ariaRefresh'),
+        onClick: () => fetchTelemetry({ force: true }),
+      },
+      [createSvgIcon('refresh', { size: 13 })]
+    );
+    const recentTasksEmptyEl = h('div', {
+      className: 'dash-recent-empty text-muted',
+      text: t('dash.recentTasksEmpty'),
+      hidden: true,
+    });
+    const recentTasksListEl = h('div', { className: 'dash-recent-list' });
+    const recentTasksPanel = h('section', { className: 'panel dash-recent-panel' }, [
+      h('div', { className: 'panel-header dash-recent-head' }, [
+        h('div', { className: 'dash-recent-head-left' }, [recentTasksTitleEl, recentTasksMetaEl]),
+        h('div', { className: 'dash-recent-head-right' }, [recentSshBadge, recentRefreshBtn]),
+      ]),
+      recentTasksEmptyEl,
+      recentTasksListEl,
+    ]);
+
+    function renderRecentTasksSection(telemetry) {
+      const telSt = telemetryStore.getState();
+      const ep = telemetry?.endpoint;
+      const isRemoteEndpoint = Boolean(ep?.isRemote);
+      patchAttr(recentSshBadge, 'hidden', !isRemoteEndpoint);
+      if (isRemoteEndpoint) {
+        const epLabel = String(ep?.label || 'SSH').trim();
+        patchAttr(recentSshBadge, 'title', epLabel && epLabel !== 'SSH' ? `SSH · ${epLabel}` : 'SSH');
+      }
+      const isSyncing = telSt.syncState === 'syncing';
+      patchClasses(recentRefreshBtn, { 'is-spinning': isSyncing });
+      patchAttr(recentRefreshBtn, 'disabled', isSyncing);
+
+      const convs = Array.isArray(telemetry?.conversations) ? telemetry.conversations : [];
+      const sorted = [...convs]
+        .filter((c) => c && c.cascadeId)
+        .sort((a, b) => {
+          const tA = Number(a.lastModifiedMs || Date.parse(a.lastModifiedTime || '') || 0);
+          const tB = Number(b.lastModifiedMs || Date.parse(b.lastModifiedTime || '') || 0);
+          return tB - tA;
+        })
+        .slice(0, 5);
+
+      patchAttr(recentTasksEmptyEl, 'hidden', sorted.length > 0);
+      recentTasksListEl.textContent = '';
+
+      const activeCidKey = String(
+        telSt.selectedConversationId ||
+          telemetry?.activeConversation?.cascadeId ||
+          ''
+      )
+        .trim()
+        .toLowerCase();
+
+      for (const conv of sorted) {
+        const cid = String(conv.cascadeId || '').trim();
+        const cidLower = cid.toLowerCase();
+        const isActive = Boolean(activeCidKey && cidLower === activeCidKey);
+        const statusInfo = resolveRecentTaskStatus(conv);
+        const title = String(conv.title || cid.slice(0, 8) || '—').trim();
+
+        const totalTokens = Math.max(0, Number(conv.totalTokens ?? 0));
+        const stepCalls = Math.max(
+          0,
+          Number(conv.stepCalls ?? conv.totalStepCount ?? conv.stepCount ?? 0)
+        );
+        const tokSpeed =
+          conv.latestTokPerSec != null && Number(conv.latestTokPerSec) > 0
+            ? t('dash.recentStatSpeed', { speed: Number(conv.latestTokPerSec).toFixed(1) })
+            : '-- tok/s';
+        const cachePct =
+          conv.cacheHitPct != null
+            ? formatPctNumber(conv.cacheHitPct, { withSymbol: true })
+            : '--%';
+        const costText =
+          conv.sessionCostUsd != null ? formatUsd(conv.sessionCostUsd) : '--';
+
+        const rowBtn = h(
+          'button',
+          {
+            type: 'button',
+            className: `dash-recent-row${isActive ? ' is-active' : ''}${
+              statusInfo.key === 'running' ? ' is-running' : ''
+            }`,
+            'data-cascade-id': cid,
+            title,
+            onClick: () => {
+              uiStore.setState({ selectedAgentScope: 'all', ctxInspectorAgentId: 'auto' });
+              void selectConversation(cid);
+              void switchHostConversation(cid).then((res) => {
+                if (res && res.ok === false && res.reason === 'no_devtools_ports') {
+                  showUiToast({
+                    message: t('dash.hostSwitchNoDebugPort'),
+                    tone: 'warn',
+                    durationMs: 4200,
+                  });
+                }
+              });
+            },
+          },
+          [
+            h('div', { className: 'dash-recent-row-top' }, [
+              h('span', { className: `dash-recent-dot is-${statusInfo.key}` }),
+              h('span', { className: 'dash-recent-title', text: title }),
+              h('span', {
+                className: `dash-recent-status is-${statusInfo.key}`,
+                text: statusInfo.label,
+              }),
+            ]),
+            h('div', { className: 'dash-recent-metrics text-mono' }, [
+              h('span', {
+                className: 'dash-recent-metric',
+                text: t('dash.recentStatTokens', { tokens: formatTokensPrecise(totalTokens) }),
+              }),
+              h('span', {
+                className: 'dash-recent-metric',
+                text: t('dash.recentStatTurns', { calls: stepCalls }),
+              }),
+              h('span', {
+                className: 'dash-recent-metric',
+                text: tokSpeed,
+              }),
+              h('span', {
+                className: 'dash-recent-metric',
+                text: t('dash.recentStatCache', { pct: cachePct }),
+              }),
+              h('span', {
+                className: 'dash-recent-metric is-cost',
+                text: costText,
+              }),
+            ]),
+          ]
+        );
+        recentTasksListEl.appendChild(rowBtn);
+      }
+    }
 
     // =========================================================================
     // 2. Middle Section: Consumption Overview + Usage Trend (Default: Custom Weekly Billing Cycle)
@@ -605,15 +783,10 @@ export const CustomDashboardView = defineComponent({
       overviewSegBar.el,
     ]);
 
-    const cumulativeQuotaCard = createCumulativeQuotaCard({
-      initialRangeBadgeText: t('cons.rangeCustom'),
-      onSelectionChange: (sel) => usageTrendCard.setEfficiencySelection(sel),
-    });
     const usageTrendCard = createUsageTrendCard({
       initialRangeBadgeText: t('cons.rangeCustom'),
       initialHintText: t('cons.trendPointsHintDaily', { points: 0 }),
       includeHeatmapAll: true,
-      onSelectionChange: (sel) => cumulativeQuotaCard.setEfficiencySelection(sel),
       onSelectSlot: (slot) => {
         if (slot && Number(slot.startMs) > 0 && Number(slot.endMs) > Number(slot.startMs)) {
           const minMs = floorToStartOfMinuteMs(slot.startMs);
@@ -1177,15 +1350,42 @@ export const CustomDashboardView = defineComponent({
       viewScrollbar.refresh();
     }
 
+    const bottomPillNav = TopLongPillNav({
+      modelValue: uiStore.getState().activeView,
+      items: getViewTabs(),
+      onUpdateModelValue: (nextView) => {
+        uiStore.setState({ activeView: nextView });
+      },
+    });
+    const bottomNavPanel = h('div', { className: 'dash-bottom-nav-wrap' }, [bottomPillNav.el]);
+
+    function syncBottomNavTabs(telemetry) {
+      const uiSt = uiStore.getState();
+      const { scopedConv } = resolveScopedConversation(
+        telemetry,
+        'all',
+        uiSt.ctxInspectorAgentId
+      );
+      const stepCount = scopedConv?.stepCount ?? 0;
+      bottomPillNav.setProps({
+        modelValue: uiSt.activeView,
+        items: getViewTabs().map((tabItem) =>
+          tabItem.value === 'steps'
+            ? { ...tabItem, badge: stepCount > 0 ? stepCount : '' }
+            : tabItem
+        ),
+      });
+    }
+
     // =========================================================================
     // 4. Layout Assembly & Render Pipeline
     // =========================================================================
     const scrollInner = h('div', { className: 'dash-content-stack' }, [
-      capsulePanel,
+      recentTasksPanel,
       overviewPanel,
       trendPanel,
-      cumulativeQuotaCard.el,
       tasksSectionEl,
+      bottomNavPanel,
     ]);
 
     const viewScrollbar = CustomScrollbar({
@@ -1193,7 +1393,7 @@ export const CustomDashboardView = defineComponent({
       className: 'view-pane',
     });
 
-    const rootEl = h('div', { className: 'dash-view-stage' }, [viewScrollbar.el]);
+    const rootEl = h('div', { className: 'dash-view-stage' }, [capsulePanel, viewScrollbar.el]);
 
     let latestSlice = null;
     let isDirty = false;
@@ -1439,18 +1639,15 @@ export const CustomDashboardView = defineComponent({
         locale: i18nStore.getState().locale,
         hasUsage: totalTokens > 0 || Number(acct.calls || 0) > 0,
       });
-      cumulativeQuotaCard.update({
-        rangeBadgeText,
-        rawTrendSeries,
-        quotaEfficiency: cons.quotaEfficiency || null,
-      });
     }
 
     function renderAll(slice) {
       if (!slice) return;
       renderCapsuleSection(slice.telemetry);
+      renderRecentTasksSection(slice.telemetry);
       renderConsumptionSection(slice);
       renderTasksSection(slice);
+      syncBottomNavTabs(slice.telemetry);
       viewScrollbar.refresh();
     }
 
@@ -1485,6 +1682,7 @@ export const CustomDashboardView = defineComponent({
     );
 
     const unsubView = uiStore.subscribe(getVisibleMonitorView, (activeView) => {
+      bottomPillNav.setValue(activeView);
       if (activeView !== 'dashboard') {
         prefetchedOnCurrentVisit = false;
         return;
@@ -1523,9 +1721,13 @@ export const CustomDashboardView = defineComponent({
         md: { label: t('cons.exportMd'), title: t('cons.exportMdTip') },
       });
       usageTrendCard.refreshLabels();
-      cumulativeQuotaCard.refreshLabels();
       patchText(tasksSectionTitleEl, t('dash.tasksSectionTitle'));
       patchText(tasksEmptyEl, t('dash.tasksEmpty'));
+      patchText(recentTasksTitleEl, t('dash.recentTasksTitle'));
+      patchText(recentTasksMetaEl, t('dash.recentTasksMeta'));
+      patchText(recentTasksEmptyEl, t('dash.recentTasksEmpty'));
+      patchAttr(recentRefreshBtn, 'aria-label', t('header.ariaRefresh'));
+      syncBottomNavTabs(latestSlice?.telemetry || telemetryStore.getState().telemetry);
     }
 
     const unsubI18n = i18nStore.subscribe(
@@ -1575,7 +1777,7 @@ export const CustomDashboardView = defineComponent({
       consExportMenu.destroy();
       cyclePoolSelect.destroy();
       usageTrendCard.destroy();
-      cumulativeQuotaCard.destroy();
+      bottomPillNav.destroy();
       timeFilterSwitch.destroy();
       startPicker.destroy();
       endPicker.destroy();

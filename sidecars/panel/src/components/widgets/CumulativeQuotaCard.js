@@ -29,8 +29,8 @@ function getWindowOptions() {
 
 function getRatioModeOptions() {
   return [
-    { value: 'slot', label: t('cons.cumRatioSlot') },
-    { value: 'cumulative', label: t('cons.cumRatioCumulative') },
+    { value: 'slot', label: t('cons.trendModeSlot') },
+    { value: 'cumulative', label: t('cons.trendModeCumulative') },
   ];
 }
 
@@ -63,19 +63,21 @@ function computeAxisTickIndices(slots) {
 
 export function createCumulativeQuotaCard({
   initialRangeBadgeText = '',
+  embedded = false,
   onSelectionChange = null,
 } = {}) {
   const DEFAULT_VIEW_W = 460;
-  const VIEW_H = 184;
-  const TOP_Y = 26;
-  const BOTTOM_Y = 164;
+  const VIEW_H = 192;
+  const TOP_Y = 34;
+  const BOTTOM_Y = 166;
   const SPAN_Y = BOTTOM_Y - TOP_Y;
 
   let viewW = DEFAULT_VIEW_W;
   let selectedPoolKey = '';
   let selectedWinKey = '';
   let userPickedWin = false;
-  let ratioMode = 'slot'; // 'slot' | 'cumulative'
+  let ratioMode = 'slot'; // 'slot' (当期) | 'cumulative' (累计)
+  let showRatioBars = true;
   let lastInputState = null;
   let lastRenderSig = '';
   let computedPoints = [];
@@ -86,6 +88,8 @@ export function createCumulativeQuotaCard({
 
   const barPool = [];
   const barLabelPool = [];
+  const tokLabelPool = [];
+  const quotaLabelPool = [];
   const tokDotPool = [];
   const quotaDotPool = [];
   const vGridPool = [];
@@ -132,13 +136,31 @@ export function createCumulativeQuotaCard({
   });
   ratioModeSwitch.el.classList.add('cons-trend-metric-switch');
 
+  const ratioToggleBtn = h('button', {
+    type: 'button',
+    className: 'seg-btn cons-cum-ratio-toggle is-active',
+    text: t('cons.trendMetricTokPerPct'),
+    'aria-pressed': 'true',
+    onClick: () => {
+      showRatioBars = !showRatioBars;
+      patchClasses(ratioToggleBtn, { 'is-active': showRatioBars });
+      patchAttr(ratioToggleBtn, 'aria-pressed', showRatioBars ? 'true' : 'false');
+      if (lastInputState) renderFromState(lastInputState);
+    },
+  });
+
   // --- Legend row ---
-  const legTokLabelEl = h('span', { className: 'cons-cum-leg-label', text: t('cons.cumLegTokens') });
+  const legTokLabelEl = h('span', { className: 'cons-cum-leg-label', text: t('cons.trendMetricTokens') });
   const legTokValEl = h('strong', { className: 'cons-cum-leg-val text-mono', text: '--' });
   const legQuotaLabelEl = h('span', { className: 'cons-cum-leg-label', text: t('cons.cumLegQuota') });
   const legQuotaValEl = h('strong', { className: 'cons-cum-leg-val text-mono', text: '--' });
   const legRatioLabelEl = h('span', { className: 'cons-cum-leg-label', text: t('cons.cumLegRatio') });
   const legRatioValEl = h('strong', { className: 'cons-cum-leg-val text-mono', text: '--' });
+  const legRatioItemEl = h('span', { className: 'cons-cum-leg-item' }, [
+    h('span', { className: 'dot-swatch cons-cum-swatch is-ratio' }),
+    legRatioLabelEl,
+    legRatioValEl,
+  ]);
 
   const legendRow = h('div', { className: 'cons-cum-legend' }, [
     h('span', { className: 'cons-cum-leg-item' }, [
@@ -151,11 +173,7 @@ export function createCumulativeQuotaCard({
       legQuotaLabelEl,
       legQuotaValEl,
     ]),
-    h('span', { className: 'cons-cum-leg-item' }, [
-      h('span', { className: 'dot-swatch cons-cum-swatch is-ratio' }),
-      legRatioLabelEl,
-      legRatioValEl,
-    ]),
+    legRatioItemEl,
   ]);
 
   // --- SVG stage ---
@@ -194,6 +212,14 @@ export function createCumulativeQuotaCard({
   const barLabelsGroup = document.createElementNS(SVG_NS, 'g');
   barLabelsGroup.setAttribute('class', 'cons-cum-bar-labels');
   svg.appendChild(barLabelsGroup);
+
+  const tokLabelsGroup = document.createElementNS(SVG_NS, 'g');
+  tokLabelsGroup.setAttribute('class', 'cons-cum-top-tok-labels');
+  svg.appendChild(tokLabelsGroup);
+
+  const quotaLabelsGroup = document.createElementNS(SVG_NS, 'g');
+  quotaLabelsGroup.setAttribute('class', 'cons-cum-top-quota-labels');
+  svg.appendChild(quotaLabelsGroup);
 
   const tokLinePath = document.createElementNS(SVG_NS, 'path');
   tokLinePath.setAttribute('class', 'cons-cum-line is-tokens');
@@ -301,18 +327,24 @@ export function createCumulativeQuotaCard({
     tooltipEl,
   ]);
 
-  const panelEl = h('section', { className: 'panel', hidden: true }, [
-    h('div', { className: 'panel-header cons-trend-head' }, [
-      h('span', { className: 'panel-title' }, [titleSpan, rangeBadgeEl]),
-      h('div', { className: 'cons-trend-head-right' }, [
-        poolSelect.el,
-        winSwitch.el,
-        ratioModeSwitch.el,
-      ]),
-    ]),
-    legendRow,
-    chartWrap,
-  ]);
+  const panelEl = embedded
+    ? h('div', { className: 'cons-cum-embedded', hidden: true }, [
+        legendRow,
+        chartWrap,
+      ])
+    : h('section', { className: 'panel', hidden: true }, [
+        h('div', { className: 'panel-header cons-trend-head' }, [
+          h('span', { className: 'panel-title' }, [titleSpan, rangeBadgeEl]),
+          h('div', { className: 'cons-trend-head-right' }, [
+            poolSelect.el,
+            winSwitch.el,
+            ratioModeSwitch.el,
+            ratioToggleBtn,
+          ]),
+        ]),
+        legendRow,
+        chartWrap,
+      ]);
 
   const tooltipCtrl = createFloatingChartTooltipController({
     containerEl: chartWrap,
@@ -367,7 +399,7 @@ export function createCumulativeQuotaCard({
     patchAttr(hoverLine, 'x1', item.x.toFixed(1));
     patchAttr(hoverLine, 'x2', item.x.toFixed(1));
 
-    if (item.hasCoverage && item.tokY != null) {
+    if (item.plotHasTokens && item.tokY != null) {
       patchAttr(hoverTokDot, 'hidden', false);
       patchAttr(hoverTokDot, 'cx', item.x.toFixed(1));
       patchAttr(hoverTokDot, 'cy', item.tokY.toFixed(1));
@@ -387,6 +419,7 @@ export function createCumulativeQuotaCard({
       patchClasses(el, { 'is-hovered': tIdx === idx });
     }
 
+    const isCumMode = ratioMode === 'cumulative';
     patchText(tipTitleEl, formatTrendSlotFullLabel(item.slot) || item.slot.label || '--');
     patchText(
       tipSlotMetaEl,
@@ -394,13 +427,18 @@ export function createCumulativeQuotaCard({
         ? `+${formatTokensPrecise(item.slotTokens)} · +${formatPctNumber(item.slotQuotaPct, { withSymbol: true })}`
         : t('cons.cumSlotUncovered')
     );
+    patchText(tipTokK, isCumMode ? t('cons.cumLegTokens') : t('cons.trendMetricTokens'));
     patchText(
       tipTokV,
-      item.hasCoverage ? formatTokensPrecise(item.cumTokens) : '--'
+      isCumMode
+        ? (item.hasCoverage ? formatTokensPrecise(item.cumTokens) : '--')
+        : formatTokensPrecise(item.rawSlotTokens)
     );
     patchText(
       tipQuotaV,
-      item.hasCoverage ? formatPctNumber(item.cumQuotaPct, { withSymbol: true }) : '--'
+      item.hasCoverage
+        ? formatPctNumber(isCumMode ? item.cumQuotaPct : item.slotQuotaPct, { withSymbol: true })
+        : '--'
     );
     const cumRatioParts = [];
     if (item.cumTokensPerPct != null) {
@@ -549,16 +587,30 @@ export function createCumulativeQuotaCard({
       options: getRatioModeOptions(),
     });
 
-    // Build cumulative series across quota-covered slots for (selectedPoolKey, selectedWinKey)
+    const activeWinObj =
+      selectedWinKey === '5h'
+        ? matchedPool?.win5h || null
+        : matchedPool?.winWeekly || null;
+
+    const isCumMode = ratioMode === 'cumulative';
+
+    // Build series across slots for (selectedPoolKey, selectedWinKey)
     let runTokens = 0;
     let runCostUsd = 0;
     let runQuotaPct = 0;
     let coveredCount = 0;
     let maxCumTokens = 0;
+    let maxSlotTokens = 0;
+    let maxTotalTokens = 0;
     let maxCumQuotaPct = 0;
+    let maxSlotQuotaPct = 0;
     let maxBarRatio = 0;
 
     const rawPoints = slots.map((slot) => {
+      const rawSlotTokens = Math.max(0, Number(slot?.tokens || 0));
+      maxTotalTokens += rawSlotTokens;
+      if (rawSlotTokens > maxSlotTokens) maxSlotTokens = rawSlotTokens;
+
       const pEntry = slot?.quotaEfficiency?.pools?.[selectedPoolKey] || null;
       const winObj =
         selectedWinKey === '5h'
@@ -569,6 +621,7 @@ export function createCumulativeQuotaCard({
         return {
           slot,
           hasCoverage: false,
+          rawSlotTokens,
           slotTokens: 0,
           slotQuotaPct: 0,
           cumTokens: runTokens,
@@ -577,6 +630,9 @@ export function createCumulativeQuotaCard({
           cumUsdPerPct: null,
           slotTokensPerPct: null,
           slotUsdPerPct: null,
+          plotHasTokens: !isCumMode,
+          plotTokens: isCumMode ? runTokens : rawSlotTokens,
+          plotQuota: null,
           barRatioVal: null,
         };
       }
@@ -600,15 +656,21 @@ export function createCumulativeQuotaCard({
         winObj.usdPerPct != null && Number(winObj.usdPerPct) > 0
           ? Number(winObj.usdPerPct)
           : null;
-      const barRatioVal = ratioMode === 'cumulative' ? cumTokensPerPct : slotTokensPerPct;
+      const barRatioVal = !showRatioBars
+        ? null
+        : isCumMode
+          ? cumTokensPerPct
+          : slotTokensPerPct;
 
       if (runTokens > maxCumTokens) maxCumTokens = runTokens;
       if (runQuotaPct > maxCumQuotaPct) maxCumQuotaPct = runQuotaPct;
+      if (slotQuotaPct > maxSlotQuotaPct) maxSlotQuotaPct = slotQuotaPct;
       if (barRatioVal != null && barRatioVal > maxBarRatio) maxBarRatio = barRatioVal;
 
       return {
         slot,
         hasCoverage: true,
+        rawSlotTokens,
         slotTokens,
         slotQuotaPct,
         cumTokens: runTokens,
@@ -617,25 +679,76 @@ export function createCumulativeQuotaCard({
         cumUsdPerPct,
         slotTokensPerPct,
         slotUsdPerPct,
+        plotHasTokens: true,
+        plotTokens: isCumMode ? runTokens : rawSlotTokens,
+        plotQuota: isCumMode ? +runQuotaPct.toFixed(2) : slotQuotaPct,
         barRatioVal,
       };
     });
 
-    const hasDrawable = coveredCount > 0 && (maxCumTokens > 0 || maxCumQuotaPct > 0);
+    // Reconcile per-slot cumulative sum with the authoritative whole-range summary
+    // so UsageTrendCard and CumulativeQuotaCard never display conflicting totals.
+    const authQuotaPct =
+      activeWinObj && Number(activeWinObj.consumedPct) > 0 ? Number(activeWinObj.consumedPct) : 0;
+    const authTokens =
+      activeWinObj && Number(activeWinObj.matchedTokens) > 0
+        ? Number(activeWinObj.matchedTokens)
+        : runTokens;
+    if (
+      authQuotaPct > 0 &&
+      runQuotaPct > 0 &&
+      Math.abs(runQuotaPct - authQuotaPct) > 0.001 &&
+      Math.abs(runQuotaPct - authQuotaPct) <= Math.max(2.0, authQuotaPct * 0.1)
+    ) {
+      const quotaScale = authQuotaPct / runQuotaPct;
+      maxCumQuotaPct = 0;
+      if (ratioMode === 'cumulative') maxBarRatio = 0;
+      for (let i = 0; i < rawPoints.length; i++) {
+        const pt = rawPoints[i];
+        if (!pt.hasCoverage) continue;
+        const scaledCumQuota = +(pt.cumQuotaPct * quotaScale).toFixed(2);
+        pt.cumQuotaPct = scaledCumQuota;
+        pt.cumTokensPerPct =
+          scaledCumQuota >= 0.2 && pt.cumTokens > 0
+            ? Math.round(pt.cumTokens / scaledCumQuota)
+            : null;
+        if (isCumMode) {
+          pt.plotQuota = scaledCumQuota;
+          if (showRatioBars) {
+            pt.barRatioVal = pt.cumTokensPerPct;
+            if (pt.barRatioVal != null && pt.barRatioVal > maxBarRatio) maxBarRatio = pt.barRatioVal;
+          }
+        }
+        if (scaledCumQuota > maxCumQuotaPct) maxCumQuotaPct = scaledCumQuota;
+      }
+      runQuotaPct = authQuotaPct;
+    }
+
+    const hasDrawable = coveredCount > 0 && (maxCumTokens > 0 || maxCumQuotaPct > 0 || maxSlotTokens > 0);
     patchAttr(plotStage, 'hidden', !hasDrawable);
     patchAttr(xAxisEl, 'hidden', !hasDrawable);
     patchAttr(emptyEl, 'hidden', hasDrawable);
 
-    patchText(legTokValEl, hasDrawable ? formatTokensPrecise(runTokens) : '--');
+    const displayTotalTokens = isCumMode
+      ? (authQuotaPct > 0 && authTokens > 0 ? authTokens : runTokens)
+      : maxTotalTokens;
+    const displayTotalQuota = authQuotaPct > 0 ? authQuotaPct : runQuotaPct;
+    patchText(legTokLabelEl, isCumMode ? t('cons.cumLegTokens') : t('cons.trendMetricTokens'));
+    patchText(legTokValEl, hasDrawable ? formatTokensPrecise(displayTotalTokens) : '--');
     patchText(
       legQuotaValEl,
-      hasDrawable ? formatPctNumber(runQuotaPct, { withSymbol: true }) : '--'
+      hasDrawable ? formatPctNumber(displayTotalQuota, { withSymbol: true }) : '--'
     );
     const overallRatio =
-      runQuotaPct >= 0.2 && runTokens > 0 ? Math.round(runTokens / runQuotaPct) : null;
+      activeWinObj?.tokensPerPct != null && Number(activeWinObj.tokensPerPct) > 0
+        ? Number(activeWinObj.tokensPerPct)
+        : displayTotalQuota >= 0.2 && runTokens > 0
+          ? Math.round(runTokens / displayTotalQuota)
+          : null;
+    patchAttr(legRatioItemEl, 'hidden', !showRatioBars);
     patchText(
       legRatioValEl,
-      overallRatio != null ? `${formatTokensPrecise(overallRatio)}/1%` : '--'
+      overallRatio != null ? formatTokensPrecise(overallRatio) : '--'
     );
 
     if (!hasDrawable) {
@@ -646,10 +759,10 @@ export function createCumulativeQuotaCard({
 
     syncViewWidth();
     const locale = getEffectiveLocale();
-    const sig = `${locale}|${viewW}|${selectedPoolKey}|${selectedWinKey}|${ratioMode}|${rawPoints
+    const sig = `${locale}|${viewW}|${selectedPoolKey}|${selectedWinKey}|${ratioMode}|${showRatioBars ? 1 : 0}|${rawPoints
       .map(
         (p) =>
-          `${p.slot.label || ''}:${p.hasCoverage ? 1 : 0}:${p.cumTokens}:${p.cumQuotaPct}:${p.barRatioVal ?? ''}`
+          `${p.slot.label || ''}:${p.hasCoverage ? 1 : 0}:${p.plotTokens}:${p.plotQuota ?? ''}:${p.barRatioVal ?? ''}`
       )
       .join('|')}`;
 
@@ -657,16 +770,19 @@ export function createCumulativeQuotaCard({
     const rightX = Math.max(leftX + 20, viewW - 1);
     const spanX = rightX - leftX;
     const isSingle = slots.length === 1;
-    const tokDenom = Math.max(1, maxCumTokens);
-    const quotaDenom = Math.max(0.01, maxCumQuotaPct);
+    const tokDenom = Math.max(1, isCumMode ? maxCumTokens : maxSlotTokens);
+    const quotaDenom = Math.max(0.01, isCumMode ? maxCumQuotaPct : maxSlotQuotaPct);
     const barDenom = Math.max(1, maxBarRatio);
 
     computedPoints = rawPoints.map((p, idx) => {
       const x = isSingle
         ? (leftX + rightX) / 2
         : leftX + (idx / Math.max(1, slots.length - 1)) * spanX;
-      const tokY = p.hasCoverage ? BOTTOM_Y - (p.cumTokens / tokDenom) * SPAN_Y : null;
-      const quotaY = p.hasCoverage ? BOTTOM_Y - (p.cumQuotaPct / quotaDenom) * SPAN_Y : null;
+      const tokY = p.plotHasTokens ? BOTTOM_Y - (p.plotTokens / tokDenom) * SPAN_Y : null;
+      const quotaY =
+        p.hasCoverage && p.plotQuota != null
+          ? BOTTOM_Y - (p.plotQuota / quotaDenom) * SPAN_Y
+          : null;
       const barH =
         p.barRatioVal != null && maxBarRatio > 0
           ? Math.max(3, (p.barRatioVal / barDenom) * (SPAN_Y * 0.82))
@@ -676,8 +792,9 @@ export function createCumulativeQuotaCard({
 
     if (sig !== lastRenderSig) {
       lastRenderSig = sig;
-      const coveredPts = computedPoints.filter((p) => p.hasCoverage);
-      const tokCoords = coveredPts.map((p) => ({ x: p.x, y: p.tokY }));
+      const tokPts = computedPoints.filter((p) => p.plotHasTokens && p.tokY != null);
+      const coveredPts = computedPoints.filter((p) => p.hasCoverage && p.quotaY != null);
+      const tokCoords = tokPts.map((p) => ({ x: p.x, y: p.tokY }));
       const quotaCoords = coveredPts.map((p) => ({ x: p.x, y: p.quotaY }));
 
       patchAttr(tokLinePath, 'd', buildPolylinePath(tokCoords));
@@ -722,7 +839,7 @@ export function createCumulativeQuotaCard({
             barLabelPool.push(lblEl);
           }
           const anchor = p.x < leftX + 26 ? 'start' : p.x > rightX - 26 ? 'end' : 'middle';
-          const ly = Math.max(12, by - 5);
+          const ly = BOTTOM_Y + 14;
           patchAttr(lblEl, 'x', p.x.toFixed(1));
           patchAttr(lblEl, 'y', ly.toFixed(1));
           patchAttr(lblEl, 'text-anchor', anchor);
@@ -738,11 +855,11 @@ export function createCumulativeQuotaCard({
         barLabelsGroup.removeChild(barLabelsGroup.lastChild);
       }
 
-      // Line dots for covered points
+      // Line dots for Token & Quota points
       let tdCount = 0;
       let qdCount = 0;
-      for (let i = 0; i < coveredPts.length; i++) {
-        const p = coveredPts[i];
+      for (let i = 0; i < tokPts.length; i++) {
+        const p = tokPts[i];
         let td = tokDotPool[tdCount];
         if (!td) {
           td = document.createElementNS(SVG_NS, 'circle');
@@ -756,7 +873,9 @@ export function createCumulativeQuotaCard({
           tokDotsGroup.insertBefore(td, tokDotsGroup.children[tdCount] || null);
         }
         tdCount += 1;
-
+      }
+      for (let i = 0; i < coveredPts.length; i++) {
+        const p = coveredPts[i];
         let qd = quotaDotPool[qdCount];
         if (!qd) {
           qd = document.createElementNS(SVG_NS, 'circle');
@@ -776,30 +895,57 @@ export function createCumulativeQuotaCard({
         quotaDotsGroup.removeChild(quotaDotsGroup.lastChild);
       }
 
-      // Endpoint cumulative total labels (placed at last covered point, staggered if close)
-      const lastPt = coveredPts[coveredPts.length - 1];
-      if (lastPt) {
-        const anchor = lastPt.x > rightX - 44 ? 'end' : lastPt.x < leftX + 44 ? 'start' : 'middle';
-        const tokLblY = Math.max(12, lastPt.tokY - 7);
-        let qLblY = Math.max(12, lastPt.quotaY - 7);
-        if (Math.abs(tokLblY - qLblY) < 12) {
-          qLblY = Math.min(BOTTOM_Y - 6, tokLblY + 13);
+      // Top-row labels: blue Token usage on row 1 (y=11), amber Quota % on row 2 (y=23)
+      const showAllTopLabels = computedPoints.length <= 18;
+      let tlCount = 0;
+      let qlCount = 0;
+      let lastTokLblX = -Infinity;
+      let lastQuotaLblX = -Infinity;
+      for (let i = 0; i < tokPts.length; i++) {
+        const p = tokPts[i];
+        if (!showAllTopLabels && p.x - lastTokLblX < 36 && i !== tokPts.length - 1) continue;
+        lastTokLblX = p.x;
+        let lblEl = tokLabelPool[tlCount];
+        if (!lblEl) {
+          lblEl = document.createElementNS(SVG_NS, 'text');
+          lblEl.setAttribute('class', 'trend-point-label is-tokens text-mono');
+          tokLabelPool.push(lblEl);
         }
-        patchAttr(endTokLabelEl, 'hidden', false);
-        patchAttr(endTokLabelEl, 'x', lastPt.x.toFixed(1));
-        patchAttr(endTokLabelEl, 'y', tokLblY.toFixed(1));
-        patchAttr(endTokLabelEl, 'text-anchor', anchor);
-        patchText(endTokLabelEl, formatTokensPrecise(lastPt.cumTokens));
-
-        patchAttr(endQuotaLabelEl, 'hidden', false);
-        patchAttr(endQuotaLabelEl, 'x', lastPt.x.toFixed(1));
-        patchAttr(endQuotaLabelEl, 'y', qLblY.toFixed(1));
-        patchAttr(endQuotaLabelEl, 'text-anchor', anchor);
-        patchText(endQuotaLabelEl, formatPctNumber(lastPt.cumQuotaPct, { withSymbol: true }));
-      } else {
-        patchAttr(endTokLabelEl, 'hidden', true);
-        patchAttr(endQuotaLabelEl, 'hidden', true);
+        const anchor = p.x < leftX + 26 ? 'start' : p.x > rightX - 26 ? 'end' : 'middle';
+        patchAttr(lblEl, 'x', p.x.toFixed(1));
+        patchAttr(lblEl, 'y', '11');
+        patchAttr(lblEl, 'text-anchor', anchor);
+        patchText(lblEl, formatTokensPrecise(p.plotTokens));
+        if (tokLabelsGroup.children[tlCount] !== lblEl) {
+          tokLabelsGroup.insertBefore(lblEl, tokLabelsGroup.children[tlCount] || null);
+        }
+        tlCount += 1;
       }
+      for (let i = 0; i < coveredPts.length; i++) {
+        const p = coveredPts[i];
+        if (!showAllTopLabels && p.x - lastQuotaLblX < 36 && i !== coveredPts.length - 1) continue;
+        lastQuotaLblX = p.x;
+        let lblEl = quotaLabelPool[qlCount];
+        if (!lblEl) {
+          lblEl = document.createElementNS(SVG_NS, 'text');
+          lblEl.setAttribute('class', 'trend-point-label is-quota text-mono');
+          quotaLabelPool.push(lblEl);
+        }
+        const anchor = p.x < leftX + 26 ? 'start' : p.x > rightX - 26 ? 'end' : 'middle';
+        patchAttr(lblEl, 'x', p.x.toFixed(1));
+        patchAttr(lblEl, 'y', '23');
+        patchAttr(lblEl, 'text-anchor', anchor);
+        patchText(lblEl, formatPctNumber(p.plotQuota, { withSymbol: true }));
+        if (quotaLabelsGroup.children[qlCount] !== lblEl) {
+          quotaLabelsGroup.insertBefore(lblEl, quotaLabelsGroup.children[qlCount] || null);
+        }
+        qlCount += 1;
+      }
+      while (tokLabelsGroup.children.length > tlCount) tokLabelsGroup.removeChild(tokLabelsGroup.lastChild);
+      while (quotaLabelsGroup.children.length > qlCount) quotaLabelsGroup.removeChild(quotaLabelsGroup.lastChild);
+
+      patchAttr(endTokLabelEl, 'hidden', true);
+      patchAttr(endQuotaLabelEl, 'hidden', true);
 
       // X-axis ticks & vertical grid
       const tickIndices = computeAxisTickIndices(slots);
@@ -887,15 +1033,17 @@ export function createCumulativeQuotaCard({
   }
 
   function refreshLabels() {
+    const isCumMode = ratioMode === 'cumulative';
     patchText(titleSpan, t('cons.cumTitle'));
-    patchText(legTokLabelEl, t('cons.cumLegTokens'));
+    patchText(legTokLabelEl, isCumMode ? t('cons.cumLegTokens') : t('cons.trendMetricTokens'));
     patchText(legQuotaLabelEl, t('cons.cumLegQuota'));
     patchText(legRatioLabelEl, t('cons.cumLegRatio'));
-    patchText(tipTokK, t('cons.cumLegTokens'));
+    patchText(tipTokK, isCumMode ? t('cons.cumLegTokens') : t('cons.trendMetricTokens'));
     patchText(tipQuotaK, t('cons.cumLegQuota'));
     patchText(tipCumRatioK, t('cons.cumTipCumRatio'));
     patchText(tipSlotRatioK, t('cons.cumTipSlotRatio'));
     patchText(emptyEl, t('cons.quotaEffNoHistory'));
+    patchText(ratioToggleBtn, t('cons.trendMetricTokPerPct'));
     patchAttr(winSwitch.el, 'aria-label', t('settings.account.trendWinAria'));
     patchAttr(ratioModeSwitch.el, 'aria-label', t('cons.cumRatioModeAria'));
     winSwitch.setProps({ modelValue: selectedWinKey || 'weekly', options: getWindowOptions() });
@@ -920,6 +1068,8 @@ export function createCumulativeQuotaCard({
 
   return {
     el: panelEl,
+    modeSwitchEl: ratioModeSwitch.el,
+    ratioToggleBtn,
     update,
     setEfficiencySelection,
     refreshLabels,

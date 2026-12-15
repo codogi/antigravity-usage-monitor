@@ -83,29 +83,14 @@ export const App = defineComponent({
     ]);
 
     function syncGlobalBridgeBanner() {
-      const activeView = uiStore.getState().activeView;
-      const telemetry = telemetryStore.getState().telemetry;
-      const settings = telemetry?.settings;
-      const mountMode = settings
-        ? normalizeClientWindowMountMode(settings.windowMountMode, settings.enableWindowOverlay)
-        : 'sidebar';
-      const hasCtxOverrides = Boolean(
-        isContextWindowFeatureActive(settings) &&
-          settings?.contextWindowMainEnabled !== false &&
-          settings?.modelContextWindows &&
-          Object.keys(settings.modelContextWindows).length > 0
-      );
-      const shouldOfferGlobal =
-        !isWindowOverlayMode() &&
-        activeView !== 'settings' &&
-        (mountMode !== 'sidebar' || hasCtxOverrides);
+      // Debug-port / mount relaunch notice lives exclusively in Control Center (SettingsView).
       globalBridgeNotice.refs.update({
-        visible: shouldOfferGlobal,
-        contextMode: mountMode === 'sidebar' && hasCtxOverrides,
-        windowBridge: telemetry?.windowBridge || null,
-        hostPlatform: telemetry?.hostPlatform || 'win32',
+        visible: false,
+        contextMode: false,
+        windowBridge: telemetryStore.getState().telemetry?.windowBridge || null,
+        hostPlatform: telemetryStore.getState().telemetry?.hostPlatform || 'win32',
       });
-      patchAttr(bannerSlotEl, 'hidden', globalBridgeNotice.el.hasAttribute('hidden'));
+      patchAttr(bannerSlotEl, 'hidden', true);
     }
 
     const viewMap = {
@@ -128,6 +113,9 @@ export const App = defineComponent({
     const toastEl = toastComponent.el;
     const toastActionBtn = toastComponent.refs.toastActionBtn;
     const syncToastState = (toast) => toastComponent.setProps({ toast });
+
+    const topDeckEl = h('div', { className: 'top-deck' }, [sessionHeader.el, topPillNav.el]);
+    patchAttr(topDeckEl, 'hidden', uiStore.getState().activeView === 'dashboard');
 
     const shellEl = h(
       'main',
@@ -152,13 +140,14 @@ export const App = defineComponent({
             return;
           }
           if (key === '/') {
+            if (uiStore.getState().activeView === 'dashboard') return;
             e.preventDefault();
             sessionHeader.refs?.convSelect?.openAndFocusSearch?.();
           }
         },
       },
       [
-        h('div', { className: 'top-deck' }, [sessionHeader.el, topPillNav.el]),
+        topDeckEl,
         bannerSlotEl,
         stageEl,
         toastEl,
@@ -187,6 +176,7 @@ export const App = defineComponent({
       (st) => st.activeView,
       (activeView) => {
         topPillNav.setValue(activeView);
+        patchAttr(topDeckEl, 'hidden', activeView === 'dashboard');
         for (const [key, paneEl] of Object.entries(viewMap)) {
           patchAttr(paneEl, 'hidden', key !== activeView);
         }

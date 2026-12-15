@@ -425,7 +425,7 @@ test('UsageTrendCard & CustomDashboardView render USD/1% and Tokens/1%, switch c
     ],
   };
 
-  // 1. Standalone UsageTrendCard: shows weekly USD/1% ($1.40) and Tokens/1% (700.0k), switches to 5h & USD/1% curve
+  // 1. Standalone UsageTrendCard: unified overlay chart (当期 / 累计 + Token/1% bars) + summary strip
   card = createUsageTrendCard({ initialRangeBadgeText: '近7天' });
   document.body.appendChild(card.el);
   card.update({
@@ -437,32 +437,57 @@ test('UsageTrendCard & CustomDashboardView render USD/1% and Tokens/1%, switch c
   });
 
   const text = card.el.textContent;
-  assert.match(text, /每 1% 对应 USD/);
+  assert.match(text, /每 1% 折合费用/);
   assert.match(text, /\$1\.40/);
-  assert.match(text, /每 1% 对应 Token/);
+  assert.match(text, /每 1% 用掉 Token/);
   assert.match(text, /700\.0k/);
 
-  // Hovering second tick shows per-1% efficiency row in trend tooltip
-  const ticks = card.el.querySelectorAll('.trend-x-tick');
-  assert.equal(ticks.length, 2);
-  ticks[1].onclick();
-  const tip = card.el.querySelector('.trend-tooltip');
+  // Unified overlay chart is visible in 当期 mode with top blue Token + amber % rows and bottom green Token/1% labels
+  const cardCumSvg = card.el.querySelector('.cons-cum-svg');
+  assert.ok(cardCumSvg);
+  assert.deepEqual(
+    cardCumSvg.querySelectorAll('.cons-cum-top-tok-labels .trend-point-label.is-tokens').map((el) => el.textContent),
+    ['2.00M', '1.50M']
+  );
+  assert.deepEqual(
+    cardCumSvg.querySelectorAll('.cons-cum-top-quota-labels .trend-point-label.is-quota').map((el) => el.textContent),
+    ['2.0%', '3.0%']
+  );
+  const ratioLbls = cardCumSvg.querySelectorAll('.trend-point-label.is-ratio');
+  assert.deepEqual(
+    ratioLbls.map((el) => el.textContent),
+    ['1.00M', '500.0k']
+  );
+  assert.ok(Number(ratioLbls[0].getAttribute('y')) > 166);
+
+  // Hovering second tick shows slot & cumulative ratio in overlay tooltip
+  const overlayWrap = card.el.querySelector('.cons-cum-embedded');
+  const overlayTicks = overlayWrap.querySelectorAll('.trend-x-tick');
+  assert.equal(overlayTicks.length, 2);
+  overlayTicks[1].onclick();
+  const tip = overlayWrap.querySelector('.cons-cum-tooltip');
   assert.equal(tip?.hasAttribute('hidden'), false);
-  const effRow = tip.querySelector('.cons-pop-eff-row');
-  assert.equal(effRow?.hasAttribute('hidden'), false);
-  assert.match(effRow?.textContent || '', /\$1\.00\/1%.*500\.0k\/1%/);
+  assert.match(tip?.textContent || '', /1\.50M/);
+  assert.match(tip?.textContent || '', /3\.0%/);
+  assert.match(tip?.textContent || '', /500\.0k\/1%/);
 
-  // Switch trend metric to USD/1%: every valid dot renders its data label directly on the curve
-  const metricBtns = card.el.querySelectorAll('.cons-trend-metric-switch .seg-btn');
-  assert.equal(metricBtns.length, 3);
-  metricBtns[1].dispatchEvent({ type: 'click', stopPropagation() {} });
-  const usdLabels = card.el.querySelectorAll('.trend-point-label').map((el) => el.textContent);
-  assert.deepEqual(usdLabels, ['$2.00', '$1.00']);
+  // Switch overlay mode to 累计 -> bar labels show 1.00M, 700.0k
+  const modeBtns = card.el.querySelectorAll('.cons-trend-head-right .cons-trend-metric-switch .seg-btn');
+  const overlayModeBtns = Array.from(modeBtns).filter((b) => b.textContent === '当期' || b.textContent === '累计');
+  assert.equal(overlayModeBtns.length, 2);
+  overlayModeBtns[1].dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.deepEqual(
+    cardCumSvg.querySelectorAll('.trend-point-label.is-ratio').map((el) => el.textContent),
+    ['1.00M', '700.0k']
+  );
 
-  // Switch trend metric to Token/1%: every valid dot renders its token label directly on the curve
-  metricBtns[2].dispatchEvent({ type: 'click', stopPropagation() {} });
-  const tokLabels = card.el.querySelectorAll('.trend-point-label').map((el) => el.textContent);
-  assert.deepEqual(tokLabels, ['1.00M', '500.0k']);
+  // Toggle Token/1% bars off & back on
+  const ratioToggleBtn = card.el.querySelector('.cons-cum-ratio-toggle');
+  assert.ok(ratioToggleBtn);
+  ratioToggleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(cardCumSvg.querySelectorAll('.cons-cum-bar').length, 0);
+  ratioToggleBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+  assert.equal(cardCumSvg.querySelectorAll('.cons-cum-bar').length, 2);
 
   // Switch window to 5h: values update to $0.389 and 194.4k
   const winBtns = card.el.querySelectorAll('.cons-quota-eff-section .seg-btn');
@@ -512,15 +537,15 @@ test('UsageTrendCard & CustomDashboardView render USD/1% and Tokens/1%, switch c
   }, { sync: true });
   dashView = CustomDashboardView();
   document.body.appendChild(dashView.el);
-  assert.match(dashView.el.textContent, /每 1% 对应 USD/);
+  assert.match(dashView.el.textContent, /每 1% 折合费用/);
   assert.match(dashView.el.textContent, /\$1\.40/);
-  assert.match(dashView.el.textContent, /每 1% 对应 Token/);
+  assert.match(dashView.el.textContent, /每 1% 用掉 Token/);
   assert.match(dashView.el.textContent, /700\.0k/);
 
-  // 4. CustomDashboardView renders CumulativeQuotaCard (cumulative tokens + cumulative quota + Token/1% bars)
-  assert.match(dashView.el.textContent, /累计用量与额度/);
-  const cumSvg = dashView.el.querySelector('.cons-cum-svg');
-  assert.ok(cumSvg);
+  // 4. CustomDashboardView renders unified UsageTrendCard (only 1 card, no duplicate CumulativeQuotaCard)
+  const cumSvgs = dashView.el.querySelectorAll('.cons-cum-svg');
+  assert.equal(cumSvgs.length, 1);
+  const cumSvg = cumSvgs[0];
   const cumBars = cumSvg.querySelectorAll('.cons-cum-bar');
   assert.equal(cumBars.length, 2);
   const cumBarLabels = cumSvg.querySelectorAll('.trend-point-label.is-ratio').map((el) => el.textContent);
@@ -528,25 +553,67 @@ test('UsageTrendCard & CustomDashboardView render USD/1% and Tokens/1%, switch c
   const cumLegText = dashView.el.querySelector('.cons-cum-legend')?.textContent || '';
   assert.match(cumLegText, /3\.50M/);
   assert.match(cumLegText, /5\.0%/);
-  assert.match(cumLegText, /700\.0k\/1%/);
+  assert.match(cumLegText, /700\.0k/);
 
-  // Hovering tick 2 on CumulativeQuotaCard shows cumulative totals + ratio tooltip
+  // Hovering tick 2 on unified chart shows slot values + cumulative ratio tooltip
   const cumTicks = dashView.el.querySelectorAll('.cons-cum-tooltip');
   assert.equal(cumTicks.length, 1);
-  const cumCardEl = cumSvg.parentNode.parentNode.parentNode;
-  const cumXTick = cumCardEl.querySelectorAll('.trend-x-tick')[1];
+  const dashEmbedEl = dashView.el.querySelector('.cons-cum-embedded');
+  const cumXTick = dashEmbedEl.querySelectorAll('.trend-x-tick')[1];
   cumXTick.onclick();
   assert.equal(cumTicks[0].hasAttribute('hidden'), false);
-  assert.match(cumTicks[0].textContent, /3\.50M/);
-  assert.match(cumTicks[0].textContent, /5\.0%/);
+  assert.match(cumTicks[0].textContent, /1\.50M/);
+  assert.match(cumTicks[0].textContent, /3\.0%/);
   assert.match(cumTicks[0].textContent, /700\.0k\/1%/);
 
-  // Switch CumulativeQuotaCard to cumulative ratio mode -> bar labels show 1.00M, 700.0k
-  const ratioSwitchBtns = cumCardEl.querySelectorAll('.cons-trend-metric-switch .seg-btn');
-  assert.equal(ratioSwitchBtns.length, 2);
-  ratioSwitchBtns[1].dispatchEvent({ type: 'click', stopPropagation() {} });
+  // Switch unified chart to 累计 mode -> bar labels show 1.00M, 700.0k
+  const dashModeBtns = Array.from(dashView.el.querySelectorAll('.cons-trend-head-right .seg-btn')).filter(
+    (b) => b.textContent === '当期' || b.textContent === '累计'
+  );
+  assert.equal(dashModeBtns.length, 2);
+  dashModeBtns[1].dispatchEvent({ type: 'click', stopPropagation() {} });
   const cumRatioLabels = cumSvg.querySelectorAll('.trend-point-label.is-ratio').map((el) => el.textContent);
   assert.deepEqual(cumRatioLabels, ['1.00M', '700.0k']);
+
+  // 5. Reconcile per-slot drift against whole-range activeWinObj so both cards agree
+  const driftCard = createCumulativeQuotaCard({ initialRangeBadgeText: '近7天' });
+  document.body.appendChild(driftCard.el);
+  const driftSeries = [
+    {
+      ...trendSeries[0],
+      quotaEfficiency: {
+        pools: {
+          Gemini: {
+            tokens: 2_000_000,
+            costUsd: 4.0,
+            winWeekly: { consumedPct: 2.1, usdPerPct: 1.9, tokensPerPct: 952_381 },
+          },
+        },
+      },
+    },
+    {
+      ...trendSeries[1],
+      quotaEfficiency: {
+        pools: {
+          Gemini: {
+            tokens: 1_500_000,
+            costUsd: 3.0,
+            winWeekly: { consumedPct: 3.2, usdPerPct: 0.94, tokensPerPct: 468_750 },
+          },
+        },
+      },
+    },
+  ];
+  driftCard.update({
+    rangeBadgeText: '近7天',
+    rawTrendSeries: driftSeries,
+    quotaEfficiency,
+  });
+  const driftLeg = driftCard.el.querySelector('.cons-cum-legend')?.textContent || '';
+  assert.match(driftLeg, /3\.50M/);
+  assert.match(driftLeg, /5\.0%/);
+  assert.match(driftLeg, /700\.0k/);
+  driftCard.destroy();
 
   // Standalone createCumulativeQuotaCard handles empty history gracefully
   const emptyCum = createCumulativeQuotaCard({ initialRangeBadgeText: '近7天' });

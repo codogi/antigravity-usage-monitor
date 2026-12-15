@@ -9,6 +9,7 @@ import {
 } from '../core/httpClient.js';
 import { triggerSidecarBundleReload } from '../core/sidebarHotReload.js';
 import { LOCAL_ENDPOINT_ID, WINDOW_BRIDGE_ENDPOINT_KEY } from '../../shared/window-bridge-protocol.mjs';
+import { postBridgeSwitchConversation } from '../api/maintenanceApi.js';
 import { queryTelemetry } from '../api/telemetryApi.js';
 import { telemetryStore } from './telemetryState.js';
 import { extractHostRouteCascadeId } from '../core/hostRoute.js';
@@ -840,6 +841,16 @@ export async function fetchTaskStepsSnapshot(cascadeId) {
   } catch (err) {
     if (err?.name === 'AbortError') return null;
     return null;
+  }
+}
+
+export async function switchHostConversation(cascadeId) {
+  const cleanId = String(cascadeId || '').trim();
+  if (!cleanId) return { ok: false, switched: false };
+  try {
+    return await postBridgeSwitchConversation(cleanId);
+  } catch {
+    return { ok: false, switched: false };
   }
 }
 

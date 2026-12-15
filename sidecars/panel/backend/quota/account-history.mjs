@@ -996,11 +996,7 @@ export function summarizeAccountQuotaEfficiency({
   });
 
   const primaryPool = poolSummaries[0] || null;
-  const spanMs = effEndMs > effStartMs && effStartMs > 0 ? effEndMs - effStartMs : 0;
-  const prefer5h =
-    rangeKey === '5h' ||
-    rangeKey === 'today' ||
-    (spanMs > 0 && spanMs <= 12 * 3600 * 1000);
+  const prefer5h = rangeKey === '5h';
   let defaultWindow = prefer5h ? '5h' : 'weekly';
   if (primaryPool) {
     const has5h = aqhHasValidWinEff(primaryPool.win5h);

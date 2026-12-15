@@ -23,7 +23,9 @@
 
 /* --- 1. 顶部实时胶囊栏 (Top Live Capsule Bar) --- */
 .dash-capsule-panel {
+  flex-shrink: 0;
   padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .dash-capsule-row {
@@ -313,4 +315,161 @@
   padding: 4px 12px;
   font-size: var(--fs-sm);
   color: var(--text-secondary);
+}
+
+/* --- 4. 近期修改的五大任务切换器 (Top 5 Recent Tasks) --- */
+.dash-recent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dash-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash-recent-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dash-recent-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dash-recent-empty {
+  padding: var(--space-3) 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+
+.dash-recent-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dash-recent-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--modern-surface-subtle);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-instant) var(--ease-fast),
+    background-color var(--dur-instant) var(--ease-fast);
+}
+
+.dash-recent-row:hover {
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, var(--border-hairline));
+  background: color-mix(in srgb, var(--accent-primary) 6%, var(--modern-surface-subtle));
+}
+
+.dash-recent-row.is-active {
+  border-color: color-mix(in srgb, var(--accent-primary) 70%, var(--border-hairline));
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--modern-surface-subtle));
+}
+
+.dash-recent-row-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.dash-recent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.dash-recent-dot.is-running {
+  background: var(--metric-ok);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--metric-ok) 25%, transparent);
+}
+
+.dash-recent-dot.is-waiting {
+  background: var(--metric-warn);
+}
+
+.dash-recent-dot.is-error {
+  background: var(--metric-danger);
+}
+
+.dash-recent-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.dash-recent-status {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  background: var(--modern-surface-subtle);
+  color: var(--text-secondary);
+}
+
+.dash-recent-status.is-running {
+  background: color-mix(in srgb, var(--metric-ok) 16%, transparent);
+  color: var(--metric-ok);
+}
+
+.dash-recent-status.is-waiting {
+  background: var(--metric-warn-soft);
+  color: var(--metric-warn);
+}
+
+.dash-recent-status.is-error {
+  background: var(--metric-danger-soft);
+  color: var(--metric-danger);
+}
+
+.dash-recent-metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-left: 14px;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+.dash-recent-metric {
+  white-space: nowrap;
+}
+
+.dash-recent-metric.is-cost {
+  color: var(--text-primary);
+  font-weight: 500;
+  margin-left: auto;
+}
+
+/* --- 5. 底部导航栏 (Bottom Pill Nav on Custom Dashboard) --- */
+.dash-bottom-nav-wrap {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-2);
 }

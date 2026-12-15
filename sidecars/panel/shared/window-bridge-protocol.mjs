@@ -37,6 +37,11 @@ export const BRIDGE_API_ROUTE_DEFS = Object.freeze([
   Object.freeze({ path: '/api/plugin-update', method: 'POST', action: 'plugin_update' }),
   Object.freeze({ path: '/api/bridge/relaunch', method: 'POST', action: 'bridge_relaunch' }),
   Object.freeze({
+    path: '/api/bridge/switch-conversation',
+    method: 'POST',
+    action: 'bridge_switch_conversation',
+  }),
+  Object.freeze({
     path: '/api/session-migration/catalog',
     method: 'GET',
     action: 'session_migration_catalog',

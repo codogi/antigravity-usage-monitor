@@ -16,6 +16,7 @@ import { t } from '../../i18n/index.js';
 import { CustomSelect } from '../ui/CustomSelect.js';
 import { SegmentedControl } from '../ui/SegmentedControl.js';
 import { createTrendAreaChart, HEATMAP_DAYS_THRESHOLD } from '../charts/TrendAreaChart.js';
+import { createCumulativeQuotaCard } from './CumulativeQuotaCard.js';
 
 function getHeatmapModeOptions(includeAll = true) {
   const opts = [
@@ -115,6 +116,12 @@ export function createUsageTrendCard({
   patchAttr(heatmapModeSwitch.el, 'hidden', true);
 
   const trendChart = createTrendAreaChart({ onSelectSlot });
+  const overlayChart = createCumulativeQuotaCard({
+    initialRangeBadgeText,
+    embedded: true,
+  });
+  patchAttr(overlayChart.modeSwitchEl, 'hidden', true);
+  patchAttr(overlayChart.ratioToggleBtn, 'hidden', true);
 
   // --- Quota Efficiency Extension Strip ---
   const effTitleEl = h('span', {
@@ -195,11 +202,14 @@ export function createUsageTrendCard({
     h('div', { className: 'panel-header cons-trend-head' }, [
       h('span', { className: 'panel-title' }, [trendTitleSpan, trendRangeBadge]),
       h('div', { className: 'cons-trend-head-right' }, [
+        overlayChart.modeSwitchEl,
+        overlayChart.ratioToggleBtn,
         metricSwitch.el,
         trendGranularityHint,
         heatmapModeSwitch.el,
       ]),
     ]),
+    overlayChart.el,
     trendChart.el,
     effSectionEl,
   ]);
@@ -326,13 +336,9 @@ export function createUsageTrendCard({
           activeWinObj.eqFullTokens != null
             ? formatTokensPrecise(activeWinObj.eqFullTokens)
             : '--';
-        const cacheStr =
-          activeWinObj.cacheHitPct != null
-            ? formatPctNumber(activeWinObj.cacheHitPct, { withSymbol: true })
-            : '--';
         patchText(
           tokSubEl,
-          t('cons.quotaEffTokSub', { full: fullTokStr, cache: cacheStr })
+          t('cons.quotaEffTokSub', { full: fullTokStr })
         );
       } else {
         patchText(tokHeroEl, '--');
@@ -355,7 +361,14 @@ export function createUsageTrendCard({
     const hasSlotEff =
       !isHeatmapTrend &&
       checkHasSlotEfficiency(rawTrendSeries, selectedEffPoolKey, selectedEffWindow);
-    patchAttr(metricSwitch.el, 'hidden', !hasSlotEff);
+    const useUnifiedOverlay = hasSlotEff && pools.length > 0;
+
+    patchAttr(overlayChart.el, 'hidden', !useUnifiedOverlay);
+    patchAttr(overlayChart.modeSwitchEl, 'hidden', !useUnifiedOverlay);
+    patchAttr(overlayChart.ratioToggleBtn, 'hidden', !useUnifiedOverlay);
+    patchAttr(trendChart.el, 'hidden', useUnifiedOverlay);
+    patchAttr(metricSwitch.el, 'hidden', useUnifiedOverlay || !hasSlotEff);
+
     if (!hasSlotEff && valueMode !== 'tokens') {
       valueMode = 'tokens';
     }
@@ -364,13 +377,25 @@ export function createUsageTrendCard({
       options: getMetricModeOptions(),
     });
 
-    trendChart.update(enrichedTrendSeries, {
-      heatmapMode: heatmapViewMode,
-      buildModelSegments: buildTrendModelSegments,
-      valueMode: isHeatmapTrend ? 'tokens' : valueMode,
-      efficiencyPoolKey: selectedEffPoolKey,
-      efficiencyWindow: selectedEffWindow,
-    });
+    if (useUnifiedOverlay) {
+      overlayChart.setEfficiencySelection({
+        poolKey: selectedEffPoolKey,
+        winKey: selectedEffWindow,
+      });
+      overlayChart.update({
+        rangeBadgeText: trendRangeBadge.textContent || '',
+        rawTrendSeries,
+        quotaEfficiency,
+      });
+    } else {
+      trendChart.update(enrichedTrendSeries, {
+        heatmapMode: heatmapViewMode,
+        buildModelSegments: buildTrendModelSegments,
+        valueMode: isHeatmapTrend ? 'tokens' : valueMode,
+        efficiencyPoolKey: selectedEffPoolKey,
+        efficiencyWindow: selectedEffWindow,
+      });
+    }
   }
 
   function update({
@@ -445,9 +470,11 @@ export function createUsageTrendCard({
       modelValue: selectedEffWindow || 'weekly',
       options: getEfficiencyWindowOptions(),
     });
+    overlayChart.refreshLabels();
   }
 
   function destroy() {
+    overlayChart.destroy();
     trendChart.destroy();
     metricSwitch.destroy?.();
     heatmapModeSwitch.destroy?.();

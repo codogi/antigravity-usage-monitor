@@ -1085,10 +1085,87 @@ export function createWindowBridgeController(options) {
     return syncAllWindows({ forceReinject: false }).catch(() => ({ ok: false }));
   }
 
+  async function switchHostConversation(cascadeId) {
+    const cleanId = String(cascadeId || '').trim();
+    if (!cleanId) return { ok: false, switched: false, reason: 'missing_cascade_id' };
+    try {
+      const ports = findActiveDevToolsPorts();
+      if (!Array.isArray(ports) || !ports.length) {
+        return { ok: false, switched: false, reason: 'no_devtools_ports' };
+      }
+      const { targets } = await collectAllMainWindowTargets(ports);
+      if (!Array.isArray(targets) || !targets.length) {
+        return { ok: false, switched: false, reason: 'no_targets' };
+      }
+      const expr = `(() => {
+        try {
+          if (typeof document === 'undefined') return '';
+          const cid = ${JSON.stringify(cleanId)};
+          const lower = cid.toLowerCase();
+          const row =
+            document.querySelector('[data-testid^="conversation-row-"][data-cascade-id="' + cid + '"]') ||
+            Array.from(document.querySelectorAll('[data-testid^="conversation-row-"][data-cascade-id]')).find(
+              (el) => String(el.getAttribute('data-cascade-id') || '').trim().toLowerCase() === lower
+            ) ||
+            document.querySelector('a[href*="/c/' + cid + '"]') ||
+            Array.from(document.querySelectorAll('a[href*="/c/"]')).find(
+              (el) => String(el.getAttribute('href') || '').toLowerCase().includes(lower)
+            ) ||
+            Array.from(document.querySelectorAll('[data-cascade-id]')).find((el) => {
+              const id = String(el.getAttribute('data-cascade-id') || '').trim().toLowerCase();
+              if (id !== lower) return false;
+              const testId = String(el.getAttribute('data-testid') || '');
+              return testId !== 'conversation-view';
+            });
+          if (row) {
+            row.scrollIntoView?.({ block: 'nearest' });
+            const linkTarget = row.tagName === 'A' ? row : row.querySelector?.('a[href*="/c/"]') || row;
+            for (const evType of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+              try {
+                linkTarget.dispatchEvent?.(new MouseEvent(evType, { bubbles: true, cancelable: true, view: window }));
+              } catch {}
+            }
+            if (typeof linkTarget.click === 'function') {
+              linkTarget.click();
+            } else {
+              linkTarget.dispatchEvent?.(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+            }
+            return 'clicked';
+          }
+          const isExtView = /[?&]extension(?:View|Variant)=/i.test(String(window.location?.search || ''));
+          const path = String(window.location?.pathname || '');
+          if (!isExtView && /^\\/(?:c\\/[0-9a-f-]{36}|$)/i.test(path) && window.history?.pushState) {
+            window.history.pushState(null, '', '/c/' + cid);
+            window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+            return 'navigated';
+          }
+          return '';
+        } catch {
+          return '';
+        }
+      })()`;
+      const wsUrls = new Set([
+        ...targets.map((t) => String(t?.webSocketDebuggerUrl || '').trim()).filter(Boolean),
+        ...collectAllChatDebuggerUrls(targets),
+      ]);
+      for (const wsUrl of wsUrls) {
+        const res = await evaluateOnTarget(wsUrl, expr, 1800).catch(() => null);
+        const val = res?.result?.result?.value;
+        if (val === 'clicked' || val === 'navigated') {
+          return { ok: true, switched: true, method: val, cascadeId: cleanId };
+        }
+      }
+      return { ok: false, switched: false, reason: 'row_not_found' };
+    } catch (err) {
+      return { ok: false, switched: false, reason: err?.message || 'switch_failed' };
+    }
+  }
+
   return {
     ensureBridgeServer,
     syncAllWindows,
     invokeRemoteWindowRpc,
+    switchHostConversation,
     notifySettingsChanged,
     notifySettingChanged,
     notifyContextWindowsChanged,
@@ -1186,4 +1263,11 @@ export function collectHostI18nUntranslatedFromActiveTargets() {
     return Promise.resolve({ targets: 0, items: [] });
   }
   return defaultBridgeController.collectHostI18nUntranslatedFromTargets();
+}
+
+export function switchDefaultHostConversation(cascadeId) {
+  if (!defaultBridgeController || typeof defaultBridgeController.switchHostConversation !== 'function') {
+    return Promise.resolve({ ok: false, switched: false, reason: 'bridge_not_started' });
+  }
+  return defaultBridgeController.switchHostConversation(cascadeId);
 }

@@ -38,7 +38,6 @@ import {
 import { telemetryStore } from '../store/telemetryState.js';
 import { getVisibleMonitorView, uiStore } from '../store/uiStore.js';
 import { createUsageTrendCard } from '../components/widgets/UsageTrendCard.js';
-import { createCumulativeQuotaCard } from '../components/widgets/CumulativeQuotaCard.js';
 import { CustomDateTimePicker } from '../components/ui/CustomDateTimePicker.js';
 import { CustomScrollbar } from '../components/ui/CustomScrollbar.js';
 import { CustomSelect } from '../components/ui/CustomSelect.js';
@@ -348,15 +347,10 @@ export const ConsumptionView = defineComponent({
     }
 
     // --- Section 2: 历史趋势 (交互式 SVG 平滑曲线图 / 7×W 四态热力格子图 + 配额单耗扩展 + 悬停明细浮层) ---
-    const cumulativeQuotaCard = createCumulativeQuotaCard({
-      initialRangeBadgeText: t('cons.allTime'),
-      onSelectionChange: (sel) => usageTrendCard.setEfficiencySelection(sel),
-    });
     const usageTrendCard = createUsageTrendCard({
       initialRangeBadgeText: t('cons.allTime'),
       initialHintText: t('cons.trendPointsHintHourly', { points: 0 }),
       includeHeatmapAll: true,
-      onSelectionChange: (sel) => cumulativeQuotaCard.setEfficiencySelection(sel),
       onSelectSlot: (slot) => {
         if (slot && Number(slot.startMs) > 0 && Number(slot.endMs) > Number(slot.startMs)) {
           drillDownToTimeRange(slot.startMs, slot.endMs);
@@ -403,7 +397,6 @@ export const ConsumptionView = defineComponent({
       [
         overviewPanel,
         trendPanel,
-        cumulativeQuotaCard.el,
         rankingPanel,
         sourcesPanel,
         monthlyPanel,
@@ -682,11 +675,6 @@ export const ConsumptionView = defineComponent({
         locale: i18nStore.getState().locale,
         hasUsage: totalTokens > 0 || Number(acct.calls || 0) > 0,
       });
-      cumulativeQuotaCard.update({
-        rangeBadgeText,
-        rawTrendSeries,
-        quotaEfficiency: cons.quotaEfficiency || null,
-      });
 
       ranking.render(model, { slice, activePoolFilter, totalTokens, costUsd });
 
@@ -772,7 +760,6 @@ export const ConsumptionView = defineComponent({
         md: { label: t('cons.exportMd'), title: t('cons.exportMdTip') },
       });
       usageTrendCard.refreshLabels();
-      cumulativeQuotaCard.refreshLabels();
       ranking.refreshLocale();
       breakdown.refreshLocale();
       safetyMonitorCard.refs.refreshLabels();
@@ -806,7 +793,6 @@ export const ConsumptionView = defineComponent({
       consExportMenu.destroy();
       cyclePoolSelect.destroy();
       usageTrendCard.destroy();
-      cumulativeQuotaCard.destroy();
       timeFilterSwitch.destroy();
       startPicker.destroy();
       endPicker.destroy();

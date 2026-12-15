@@ -455,6 +455,28 @@
   white-space: nowrap;
 }
 
+.cons-cum-embedded[hidden],
+.cons-cum-ratio-toggle[hidden] {
+  display: none;
+}
+
+.cons-cum-ratio-toggle {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.cons-cum-ratio-toggle.is-active {
+  color: var(--metric-ok);
+  border-color: color-mix(in srgb, var(--metric-ok) 45%, transparent);
+  background: color-mix(in srgb, var(--metric-ok) 12%, transparent);
+}
+
 .cons-cum-legend {
   display: flex;
   align-items: center;
@@ -540,10 +562,12 @@
   fill: var(--metric-ok);
 }
 
+.trend-point-label.is-tokens,
 .cons-cum-end-label.is-tokens {
   fill: var(--ctx-cached);
 }
 
+.trend-point-label.is-quota,
 .cons-cum-end-label.is-quota {
   fill: var(--metric-warn);
 }

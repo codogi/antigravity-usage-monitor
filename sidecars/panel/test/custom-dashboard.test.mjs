@@ -378,6 +378,28 @@ test('CustomDashboardView renders capsule, auto-defaults custom weekly billing c
   pageBtns[1].dispatchEvent({ type: 'click' });
   assert.equal(cards[2].querySelectorAll('tbody tr').length, 4, 'Page 2 shows 4 rows');
   assert.match(cards[2].querySelector('.dash-page-indicator').textContent, /2 \/ 2/);
+
+  // Recent 5 tasks panel & bottom nav placement
+  const recentRows = view.el.querySelectorAll('.dash-recent-row');
+  assert.equal(recentRows.length, 3, 'Renders recent conversations (up to 5)');
+  assert.match(recentRows[0].textContent, /246\.0k/);
+  assert.match(recentRows[0].textContent, /12/);
+  assert.match(recentRows[0].textContent, /95\.0%/);
+  assert.match(recentRows[0].textContent, /\$0\.38/);
+
+  // Clicking a recent task row triggers both selectConversation and bridge switch-conversation
+  recentRows[1].dispatchEvent({ type: 'click' });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(
+    fetchedUrls.some((u) => u.includes('/api/bridge/switch-conversation')),
+    'Clicking recent task row calls /api/bridge/switch-conversation'
+  );
+
+  // Bottom pill nav is placed after tasks section
+  const stackChildren = Array.from(view.el.querySelector('.dash-content-stack').children);
+  const tasksIdx = stackChildren.indexOf(view.el.querySelector('.dash-tasks-section'));
+  const bottomNavIdx = stackChildren.indexOf(view.el.querySelector('.dash-bottom-nav-wrap'));
+  assert.ok(tasksIdx >= 0 && bottomNavIdx > tasksIdx, 'Bottom pill nav sits below tasks section');
 });
 
 test('Backend conversation list and running conversations expose start-to-now token/call/cache quick stats', async () => {
